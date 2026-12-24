@@ -1,6 +1,6 @@
 // Friends' rooms. Browsers talk directly to each other (WebRTC); PeerJS's free public server only introduces them.
 // The person who makes the room is the host. No accounts, no database, nothing is stored.
-const PRE = 'eggzam-vit-1-', ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const PRE = 'eggzam-vit-2-', ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const opts = () => window.EGG_PEER || { debug: 0 }; // tests point this at a local server
 export const MAX = 10;
 const lib = () => window.Peer ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = new URL('../vendor/peerjs.min.js', import.meta.url); s.onload = ok; s.onerror = () => no(new Error('Could not load the multiplayer library.')); document.head.append(s); });

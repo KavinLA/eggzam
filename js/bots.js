@@ -5,7 +5,7 @@ import { pickups as PICK, classrooms } from './map.js';
 import { EYE } from './game.js';
 const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const any = a => a[Math.floor(Math.random() * a.length)];
-const RANGE = { chalk: 6, stapler: 10, laptop: 18, compass: 26, redpen: 34, flask: 14, nib: 12 };
+const RANGE = { shotgun: 6, smg: 10, rifle: 18, marksman: 26, sniper: 34, launcher: 14, pistol: 12 };
 let lastPath = -1; // at most one path search per tick across all bots
 
 function goal(g, e) {

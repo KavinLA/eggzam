@@ -1,22 +1,22 @@
 // Classes, weapons and modes. All balance numbers live here.
 // dmg: per pellet, gap: seconds between shots, spread: radians standing still, fall: [full damage up to, 60% damage from] in metres.
 export const WEAPONS = {
-  laptop:  { name: 'Lappy-47',      dmg: 16, gap: 0.105, mag: 30, spare: 150, reload: 2.0, auto: true,  spread: 0.016, kick: 0.012, fall: [28, 60], zoom: 1.35 },
-  chalk:   { name: 'Chalk Duster',  dmg: 11, gap: 0.80,  mag: 6,  spare: 36,  reload: 2.4, auto: false, spread: 0.065, kick: 0.05,  fall: [7, 22],  zoom: 1.15, pellets: 9 },
-  compass: { name: 'Compass DMR',   dmg: 34, gap: 0.26,  mag: 14, spare: 70,  reload: 1.9, auto: false, spread: 0.007, kick: 0.026, fall: [45, 90], zoom: 2.0 },
-  redpen:  { name: 'Red Pen',       dmg: 88, gap: 1.25,  mag: 5,  spare: 25,  reload: 2.6, auto: false, spread: 0.045, kick: 0.07,  fall: [200, 300], zoom: 4.2, scope: true },
-  stapler: { name: 'Stapler SMG',   dmg: 11, gap: 0.062, mag: 40, spare: 200, reload: 1.7, auto: true,  spread: 0.030, kick: 0.007, fall: [14, 38], zoom: 1.2 },
-  flask:   { name: 'Flask Lobber',  dmg: 115, gap: 0.9,  mag: 2,  spare: 14,  reload: 2.3, auto: false, spread: 0.008, kick: 0.06,  zoom: 1.2, proj: 'flask' },
-  nib:     { name: 'Nib-9',         dmg: 22, gap: 0.17,  mag: 12, spare: 60,  reload: 1.2, auto: false, spread: 0.014, kick: 0.018, fall: [18, 45], zoom: 1.25 },
+  rifle:  { name: 'Assault Rifle', dmg: 16, gap: 0.105, mag: 30, spare: 150, reload: 2.0, auto: true,  spread: 0.016, kick: 0.012, fall: [28, 60], zoom: 1.35 },
+  shotgun:   { name: 'Shotgun', dmg: 11, gap: 0.80,  mag: 6,  spare: 36,  reload: 2.4, auto: false, spread: 0.065, kick: 0.05,  fall: [7, 22],  zoom: 1.15, pellets: 9 },
+  marksman: { name: 'Marksman Rifle', dmg: 34, gap: 0.26,  mag: 14, spare: 70,  reload: 1.9, auto: false, spread: 0.007, kick: 0.026, fall: [45, 90], zoom: 2.0 },
+  sniper:  { name: 'Sniper', dmg: 88, gap: 1.25,  mag: 5,  spare: 25,  reload: 2.6, auto: false, spread: 0.045, kick: 0.07,  fall: [200, 300], zoom: 4.2, scope: true },
+  smg: { name: 'SMG', dmg: 11, gap: 0.062, mag: 40, spare: 200, reload: 1.7, auto: true,  spread: 0.030, kick: 0.007, fall: [14, 38], zoom: 1.2 },
+  launcher:   { name: 'Grenade Launcher', dmg: 115, gap: 0.9,  mag: 2,  spare: 14,  reload: 2.3, auto: false, spread: 0.008, kick: 0.06,  zoom: 1.2, proj: 'launcher' },
+  pistol:     { name: 'Pistol', dmg: 22, gap: 0.17,  mag: 12, spare: 60,  reload: 1.2, auto: false, spread: 0.014, kick: 0.018, fall: [18, 45], zoom: 1.25 },
 };
 export const WKEYS = Object.keys(WEAPONS);
 export const CLASSES = {
-  topper:   { name: 'Topper',      gun: 'laptop',  speed: 1.0,  text: 'Steady automatic rifle. Good at most distances.' },
-  bench:    { name: 'Backbencher', gun: 'chalk',   speed: 1.04, text: 'Nine pieces of chalk a shot. Get close.' },
-  dayschol: { name: 'Day Scholar', gun: 'compass', speed: 1.0,  text: 'One accurate shot per click, with a 2x sight.' },
-  invig:    { name: 'Invigilator', gun: 'redpen',  speed: 0.95, text: 'Long-range scope. One hit up top cracks anyone.' },
-  fresher:  { name: 'Fresher',     gun: 'stapler', speed: 1.1,  text: 'Fastest legs, fastest gun, weakest hits.' },
-  labrat:   { name: 'Lab Rat',     gun: 'flask',   speed: 0.97, text: 'Lobs flasks that burst. Watch your own feet.' },
+  topper:   { name: 'Topper',      gun: 'rifle',    speed: 1.0,  kit: 0x2c3e73, text: 'Steady automatic fire. Good at most distances.' },
+  bench:    { name: 'Backbencher', gun: 'shotgun',  speed: 1.04, kit: 0x8c3b3b, text: 'Nine pellets a shot. Get close.' },
+  dayschol: { name: 'Day Scholar', gun: 'marksman', speed: 1.0,  kit: 0x4c7a4f, text: 'One accurate shot per click, with a 2x sight.' },
+  invig:    { name: 'Invigilator', gun: 'sniper',   speed: 0.95, kit: 0x4a4458, text: 'Long-range scope. One hit up top cracks anyone.' },
+  fresher:  { name: 'Fresher',     gun: 'smg',      speed: 1.1,  kit: 0xe07a2e, text: 'Fastest legs, fastest gun, weakest hits.' },
+  labrat:   { name: 'Lab Rat',     gun: 'launcher', speed: 0.97, kit: 0xe9edf0, text: 'Fires grenades that burst. Watch your own feet.' },
 };
 export const MODES = {
   ffa:    { name: 'Relative Grading', text: 'Everyone for themselves. First to 20 cracks.', goal: 20, unit: 'cracks' },

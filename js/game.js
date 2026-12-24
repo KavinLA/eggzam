@@ -58,7 +58,7 @@ export class Game {
       case 'rem': this.ents.delete(ev.id); break;
       case 'spawn': if (!e) return; {
         const g = CLASSES[ev.cls].gun;
-        Object.assign(e, { cls: ev.cls, x: ev.x, y: ev.y, z: ev.z, vx: 0, vy: 0, vz: 0, hp: 100, alive: true, slot: 0, ammo: [[WEAPONS[g].mag, WEAPONS[g].spare], [WEAPONS.nib.mag, WEAPONS.nib.spare]], nades: 1, reload: 0, cool: 0.3, shield: 2, boost: 0, streak: 0, net: null, ai: null, yaw: Math.atan2(ev.x - CENTRE.x, ev.z - CENTRE.z), pitch: 0 });
+        Object.assign(e, { cls: ev.cls, x: ev.x, y: ev.y, z: ev.z, vx: 0, vy: 0, vz: 0, hp: 100, alive: true, slot: 0, ammo: [[WEAPONS[g].mag, WEAPONS[g].spare], [WEAPONS.pistol.mag, WEAPONS.pistol.spare]], nades: 1, reload: 0, cool: 0.3, shield: 2, boost: 0, streak: 0, net: null, ai: null, yaw: Math.atan2(ev.x - CENTRE.x, ev.z - CENTRE.z), pitch: 0 });
       } break;
       case 'shot': if (e) e.shield = 0; break;
       case 'proj': if (!this.projs.some(p => p.pid === ev.pid)) this.projs.push({ ...ev, t: 0, mine: false }); break;
@@ -72,7 +72,7 @@ export class Game {
     this.on(ev, e);
   }
   give(e, t) {
-    if (t === 'ammo') { const g = WEAPONS[CLASSES[e.cls].gun]; if (e.ammo[0]) { e.ammo[0][1] = Math.min(g.spare, e.ammo[0][1] + Math.ceil(g.spare * 0.6)); e.ammo[1][1] = WEAPONS.nib.spare; } }
+    if (t === 'ammo') { const g = WEAPONS[CLASSES[e.cls].gun]; if (e.ammo[0]) { e.ammo[0][1] = Math.min(g.spare, e.ammo[0][1] + Math.ceil(g.spare * 0.6)); e.ammo[1][1] = WEAPONS.pistol.spare; } }
     if (t === 'nade') e.nades = Math.min(3, e.nades + 1);
   }
   welcome(id) { return { k: 'welcome', id, mode: this.mode, time: this.time, over: this.over, winner: this.winner, score: this.score, obj: this.obj, pick: this.pick, ents: [...this.ents.values()].map(e => ({ id: e.id, name: e.name, cls: e.cls, shell: e.shell, hat: e.hat, team: e.team, bot: e.bot, s: this.pack(e) })) }; }
@@ -95,7 +95,7 @@ export class Game {
     if (m.k === 'st' && e.alive && Array.isArray(m.s)) { const [x, y, z, yaw, pitch, slot, rel] = m.s; e.net = { x: num(x, SIZE.x0 + 1, SIZE.x1 - 1), y: num(y, 0, 40), z: num(z, SIZE.z0 + 1, SIZE.z1 - 1), yaw: num(yaw, -1e4, 1e4), pitch: num(pitch, -1.6, 1.6) }; e.slot = slot ? 1 : 0; e.reload = rel ? 1 : 0; }
     else if (m.k === 'spawn' && !e.alive && e.wait <= 0 && !this.over) { if (Object.hasOwn(CLASSES, m.cls)) e.cls = m.cls; this.spawn(e); }
     else if (m.k === 'shot' && e.alive && WEAPONS[m.w] && Array.isArray(m.e)) this.emit({ k: 'shot', id, w: m.w, e: m.e.slice(0, 9).map(p => [num(p?.[0], -99, 99), num(p?.[1], -9, 99), num(p?.[2], -99, 99), p?.[3] ? 1 : 0]) }, id);
-    else if (m.k === 'proj' && e.alive && (m.t0 === 'flask' || m.t0 === 'nade')) { const p = { k: 'proj', id, pid: String(m.pid).slice(0, 16), t0: m.t0 }; for (const q of ['x', 'y', 'z', 'vx', 'vy', 'vz']) p[q] = num(m[q], -99, 99); this.emit(p, id); }
+    else if (m.k === 'proj' && e.alive && (m.t0 === 'launcher' || m.t0 === 'nade')) { const p = { k: 'proj', id, pid: String(m.pid).slice(0, 16), t0: m.t0 }; for (const q of ['x', 'y', 'z', 'vx', 'vy', 'vz']) p[q] = num(m[q], -99, 99); this.emit(p, id); }
     else if (m.k === 'hit') { const t = this.ents.get(m.t); if (t) this.hurt(e, t, num(m.d, 0, 180), String(m.w).slice(0, 8), !!m.h); }
     else if (m.k === 'chat') this.emit({ k: 'chat', id, text: String(m.text ?? '').slice(0, 90) });
   }
@@ -115,11 +115,11 @@ export class Game {
     if (this.obj?.by === t.id) { Object.assign(this.obj, { by: 0, x: t.x, y: t.y, z: t.z, lost: 0 }); this.emit({ k: 'say', text: `${t.name} dropped the hall ticket` }); }
   }
   splash(p) { // run by the browser that owns the thrower
-    const a = this.ents.get(p.id), r = p.t0 === 'nade' ? NADE.r : FLASK_R, dm = p.t0 === 'nade' ? NADE.dmg : WEAPONS.flask.dmg; if (!a) return;
+    const a = this.ents.get(p.id), r = p.t0 === 'nade' ? NADE.r : FLASK_R, dm = p.t0 === 'nade' ? NADE.dmg : WEAPONS.launcher.dmg; if (!a) return;
     for (const t of this.ents.values()) { if (!t.alive) continue; const d = Math.hypot(t.x - p.x, t.y + 0.7 - p.y, t.z - p.z); if (d < r && sees(p.x, p.y + 0.1, p.z, t.x, t.y + 0.8, t.z)) this.hit(a, t, dm * (1 - 0.8 * Math.max(0, d - 0.8) / r) * (t === a ? 0.5 : 1), p.t0, false); }
   }
   /* ----- shooting: called for the local egg, and by the host for bots ----- */
-  gun(e) { return e.slot ? 'nib' : CLASSES[e.cls].gun; }
+  gun(e) { return e.slot ? 'pistol' : CLASSES[e.cls].gun; }
   startReload(e) { const w = WEAPONS[this.gun(e)], a = e.ammo[e.slot]; if (e.reload <= 0 && a && a[0] < w.mag && a[1] > 0) { e.reload = w.reload; if (e.local) this.on({ k: 'reload' }, e); } }
   swap(e, s = 1 - e.slot) { if (s === e.slot) return; e.slot = s; e.reload = 0; e.cool = Math.max(e.cool, 0.35); e.heat = 0; }
   aimDir(e, sp = 0) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * sp, yaw = e.yaw + Math.cos(a) * r, p = e.pitch + Math.sin(a) * r, c = Math.cos(p); return [-Math.sin(yaw) * c, Math.sin(p), -Math.cos(yaw) * c]; }
@@ -129,7 +129,7 @@ export class Game {
     if (am[0] <= 0) { this.startReload(e); if (e.reload <= 0 && e.slot === 0) this.swap(e, 1); return false; }
     am[0]--; e.cool = w.gap; e.shield = 0;
     const ox = e.x, oy = e.y + EYE, oz = e.z, sp = this.spread(e); e.heat = Math.min(1.5, e.heat + (w.auto ? 0.16 : 0.3));
-    if (w.proj) { const d = this.aimDir(e, sp), v = 26; this.throwIt(e, 'flask', d, v, 1.2); if (e.local) this.on({ k: 'myshot', w: key }, e); return true; }
+    if (w.proj) { const d = this.aimDir(e, sp), v = 26; this.throwIt(e, 'launcher', d, v, 1.2); if (e.local) this.on({ k: 'myshot', w: key }, e); return true; }
     const ends = [], tally = new Map();
     for (let i = 0; i < (w.pellets || 1); i++) {
       const [dx, dy, dz] = this.aimDir(e, sp); let d = ray(ox, oy, oz, dx, dy, dz, 140), who = null;
@@ -149,7 +149,7 @@ export class Game {
     this.projs.push({ ...ev, t: 0, mine: true }); if (this.host) this.emit(ev); else { this.on(ev, e); this.send(ev); }
   }
   nade(e) { if (!e.alive || e.nades <= 0 || e.cool > 0 || this.over) return; e.nades--; e.cool = 0.5; e.shield = 0; this.throwIt(e, 'nade', this.aimDir(e), 17, 3); }
-  whack(e) { // melee: hall-ticket clipboard
+  whack(e) { // melee
     if (!e.alive || e.cool > 0 || this.over) return; e.cool = 0.55; e.reload = 0; e.shield = 0; if (e.local) this.on({ k: 'whack' }, e);
     const [dx, , dz] = this.aimDir(e); for (const t of this.ents.values()) { if (!t.alive || !this.enemies(e, t)) continue; const x = t.x - e.x, z = t.z - e.z, d = Math.hypot(x, z); if (d < 2.2 && Math.abs(t.y - e.y) < 1.4 && (d < 0.6 || (x * dx + z * dz) / d > 0.5) && sees(e.x, e.y + 1, e.z, t.x, t.y + 1, t.z)) { this.hit(e, t, 55, 'whack', false); break; } }
   }
@@ -185,11 +185,11 @@ export class Game {
       for (let i = 0; i < n && !boom; i++) {
         p.vy -= (p.t0 === 'nade' ? 18 : 9) * s; const v = Math.hypot(p.vx, p.vy, p.vz) || 1e-6, d = ray(p.x, p.y, p.z, p.vx / v, p.vy / v, p.vz / v, v * s + 0.12);
         if (d < v * s + 0.119) {
-          if (p.t0 === 'flask') { const k = Math.max(0, d - 0.1) / v; p.x += p.vx * k; p.y += p.vy * k; p.z += p.vz * k; boom = true; break; }
+          if (p.t0 === 'launcher') { const k = Math.max(0, d - 0.1) / v; p.x += p.vx * k; p.y += p.vy * k; p.z += p.vz * k; boom = true; break; }
           const a = 'v' + rayHit.n; p[a] = -p[a] * 0.42; for (const q of ['vx', 'vy', 'vz']) if (q !== a) p[q] *= 0.75; continue;
         }
         p.x += p.vx * s; p.y = Math.max(0.05, p.y + p.vy * s); p.z += p.vz * s;
-        if (p.t0 === 'flask') for (const t of this.ents.values()) if (t.alive && t.id !== p.id && Math.abs(t.x - p.x) < 0.55 && Math.abs(t.z - p.z) < 0.55 && p.y > t.y && p.y < t.y + 1.6) boom = true;
+        if (p.t0 === 'launcher') for (const t of this.ents.values()) if (t.alive && t.id !== p.id && Math.abs(t.x - p.x) < 0.55 && Math.abs(t.z - p.z) < 0.55 && p.y > t.y && p.y < t.y + 1.6) boom = true;
       }
       if (boom) { p.dead = true; this.on({ k: 'boom', x: p.x, y: p.y, z: p.z, t0: p.t0 }); if (p.mine) this.splash(p); }
     }

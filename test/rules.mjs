@@ -14,7 +14,7 @@ for (const mode of Object.keys(MODES)) {
 { // a dishonest guest
   const g = new Game({ host: true, mode: 'teams', bots: 0, level: 'mid', on() {}, send() {} }), a = g.add({ name: '<b>x</b>', cls: 'constructor', shell: 1e9 }), b = g.add({ name: 'b' }), c = g.add({ name: 'c' }); [a, b, c].forEach(e => { g.spawn(e); e.shield = 0; });
   ok(a.name === 'bxb' && a.cls === 'topper' && a.shell < 8, 'names and looks are cleaned');
-  g.fromClient(a.id, { k: 'hit', t: c.id, d: 99, w: 'nib' }); ok(c.hp === 100, 'no damage to your own team');
-  g.fromClient(a.id, { k: 'hit', t: b.id, d: NaN }); g.fromClient(a.id, { k: 'st', s: [1e9, NaN, 'x', 0, 9] }); g.fromClient(a.id, { k: 'shot', w: 'laptop', e: [null, 3] }); ok(b.hp === 100 && a.net.x === 75, 'nonsense numbers are clamped');
+  g.fromClient(a.id, { k: 'hit', t: c.id, d: 99, w: 'pistol' }); ok(c.hp === 100, 'no damage to your own team');
+  g.fromClient(a.id, { k: 'hit', t: b.id, d: NaN }); g.fromClient(a.id, { k: 'st', s: [1e9, NaN, 'x', 0, 9] }); g.fromClient(a.id, { k: 'shot', w: 'rifle', e: [null, 3] }); ok(b.hp === 100 && a.net.x === 75, 'nonsense numbers are clamped');
 }
 console.log(bad ? bad + ' FAILED' : 'ALL PASSED'); process.exit(bad ? 1 : 0);

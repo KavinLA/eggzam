@@ -17,9 +17,9 @@ const look = () => ({ name: cleanName(P.name), cls: P.cls, shell: P.shell, hat: 
 
 let view, game = null, room = null, watch = null, plan;
 /* ---------- menu ---------- */
-function options(root, name, list, val, set, cls = 'opt') { const d = el('div'); for (const [k, label, color] of list) { const l = el('label', cls), i = el('input'); i.type = 'radio'; i.name = name; i.value = k; i.checked = String(k) === String(val); i.onchange = () => set(k); l.append(i); if (color) { const s = el('i'); s.style.background = color; i.setAttribute('aria-label', label); l.append(s); } else l.append(el('span', '', label)); d.append(l); } root.append(d); }
-const texts = () => { const c = CLASSES[P.cls]; $('#classText').textContent = `${WEAPONS[c.gun].name}. ${c.text}`; $('#modeText').textContent = MODES[P.mode].text; };
-const clsList = Object.entries(CLASSES).map(([k, c]) => [k, c.name]);
+function options(root, name, list, val, set, cls = 'opt') { const d = el('div'); for (const [k, label, color, sub] of list) { const l = el('label', cls), i = el('input'); i.type = 'radio'; i.name = name; i.value = k; i.checked = String(k) === String(val); i.onchange = () => set(k); l.append(i); if (color) { const s = el('i'); s.style.background = color; i.setAttribute('aria-label', label); l.append(s); } else { const s = el('span', '', label); if (sub) s.append(el('small', '', sub)); l.append(s); } d.append(l); } root.append(d); }
+const texts = () => { const c = CLASSES[P.cls]; $('#classText').textContent = c.text; $('#modeText').textContent = MODES[P.mode].text; };
+const clsList = Object.entries(CLASSES).map(([k, c]) => [k, c.name, null, WEAPONS[c.gun].name]);
 options($('#classes'), 'cls', clsList, P.cls, k => { P.cls = k; texts(); save(); });
 options($('#modes'), 'mode', Object.entries(MODES).map(([k, m]) => [k, m.name]), P.mode, k => { P.mode = k; texts(); save(); });
 options($('#shells'), 'shell', SHELLS.map((c, i) => [i, 'Shell colour ' + (i + 1), '#' + c.toString(16).padStart(6, '0')]), P.shell, k => { P.shell = k; save(); }, 'sw');
@@ -29,7 +29,7 @@ fillSel('#hat', HATS.map((h, i) => [i, h]), 'hat', Number); fillSel('#bots', [0,
 $('#name').value = P.name; $('#name').oninput = e => { P.name = e.target.value; save(); }; texts();
 for (const [id, k, f] of [['#sens', 'sens'], ['#fov', 'fov', v => { if (view) view.fov = v; }], ['#vol', 'vol', setVol]]) { $(id).value = P[k]; $(id).oninput = e => { P[k] = +e.target.value; f?.(P[k]); save(); }; }
 sound.vol = P.vol;
-for (const [k, t] of [['W A S D', 'Move'], ['Mouse', 'Look'], ['Left click', 'Fire'], ['Right click', 'Aim'], ['Space', 'Jump'], ['R', 'Reload'], ['1, 2, E or wheel', 'Switch gun'], ['Q or G', 'Throw an idli grenade'], ['F', 'Whack with the clipboard'], ['Tab', 'Scores'], ['M', 'Campus map'], ['Enter', 'Chat'], ['Esc', 'Pause']]) $('#keys').append(el('dt', '', k), el('dd', '', t));
+for (const [k, t] of [['W A S D', 'Move'], ['Mouse', 'Look'], ['Left click', 'Fire'], ['Right click', 'Aim'], ['Space', 'Jump'], ['R', 'Reload'], ['1, 2, E or wheel', 'Switch gun'], ['Q or G', 'Throw a grenade'], ['F', 'Melee'], ['Tab', 'Scores'], ['M', 'Campus map'], ['Enter', 'Chat'], ['Esc', 'Pause']]) $('#keys').append(el('dt', '', k), el('dd', '', t));
 addEventListener('click', e => { const o = e.target.closest('[data-open]'), c = e.target.closest('[data-close]'); if (o) { $('#' + o.dataset.open).hidden = false; $('#' + o.dataset.open + ' [data-close]').focus(); } if (c) { c.closest('.veil').hidden = true; if (game && $('#pause').hidden) grab(); } });
 const say = t => { $('#msg').textContent = t; };
 const busy = b => { for (const q of ['#play', '#mkRoom', '#joinRoom']) $(q).disabled = b; };
@@ -109,7 +109,7 @@ const nameOf = id => game?.ents.get(id)?.name ?? 'Someone', timers = {};
 const fade = (q, on, ms) => { const e = $(q); e.style.transition = 'none'; e.style.opacity = on; clearTimeout(timers[q]); timers[q] = setTimeout(() => { e.style.transition = 'opacity .3s'; e.style.opacity = 0; }, ms); };
 const banner = (t, s = 2.5) => { $('#big').textContent = t; fade('#big', 1, s * 1000); };
 function line(root, li, ms, max) { root.append(li); while (root.children.length > max) root.firstChild.remove(); setTimeout(() => li.remove(), ms); }
-const VERB = { flask: 'Flask Lobber', nade: 'Idli', whack: 'Clipboard' };
+const VERB = { nade: 'Grenade', whack: 'Melee' };
 function onEvent(ev, e) {
   const g = game, me = g?.me; if (!g || !me) return;
   switch (ev.k) {
@@ -122,7 +122,7 @@ function onEvent(ev, e) {
     case 'kill': { if (!e) break; view.onKill(e); play('crack', e === me ? null : e, me); const li = el('li', ev.a === me.id || ev.id === me.id ? 'me' : ''); const tool = VERB[ev.w] || WEAPONS[ev.w]?.name || ''; if (ev.a === ev.id) li.append(`${e.name} cracked their own shell`); else li.append(nameOf(ev.a), el('i', '', tool + (ev.h ? ', up top' : '')), e.name); line($('#feed'), li, 6000, 5);
       if (ev.a === me.id && e !== me) { play('kill'); banner(me.streak === 5 ? 'Five in a row: extra damage for 12 seconds' : `Cracked ${e.name}`, 1.6); } if (e === me) { watch = g.ents.get(ev.a) || me; $('#deadBy').textContent = ev.a === me.id ? 'You cracked your own shell.' : `${nameOf(ev.a)} cracked you with the ${tool}.`; $('#reclass [value=' + P.cls + ']').checked = true; mouse.fire = mouse.zoom = false; if (!touch) document.exitPointerLock?.(); } break; }
     case 'spawn': if (e === me) { watch = null; view.eyeY = null; view.vk = null; fade('#big', 0, 0); } break;
-    case 'pick': if (e === me) { play('pick'); banner({ coffee: 'Filter coffee: shell patched up', ammo: 'Ammo refilled', nade: 'Picked up an idli grenade' }[pickups[ev.i].t], 1.4); } break;
+    case 'pick': if (e === me) { play('pick'); banner({ coffee: 'Filter coffee: shell patched up', ammo: 'Ammo refilled', nade: 'Picked up a grenade' }[pickups[ev.i].t], 1.4); } break;
     case 'reload': play('reload'); break; case 'jump': play('jump'); break; case 'whack': view.whackT = 1; play('whack'); break;
     case 'say': banner(ev.text, 2.2); play('say'); break;
     case 'chat': { const li = el('li'); li.append(el('b', '', (e?.name ?? 'Egg') + ': '), ev.text); line($('#chat ol'), li, 12000, 6); break; }
@@ -138,7 +138,7 @@ function hud(dt) {
   $('#cross').style.setProperty('--s', Math.round(3 + g.spread(me) * innerHeight / 2 / Math.tan(view.cam.fov * Math.PI / 360)) + 'px'); const sc = w.scope && view.zoomK > 0.6 && me.alive; $('#scope').style.opacity = sc ? 1 : 0; $('#cross').hidden = sc || !me.alive || g.over > 0;
   { const a = $('#arrow'), o = g.obj; let t = null, y = 1.5, label = ''; if (g.mode === 'ticket' && o.by !== me.id) { t = g.ents.get(o.by) || o; y = 2.9; label = 'Ticket'; } if (g.mode === 'attend') { t = classrooms[o.i]; y = 3; label = t.n; } if (t && me.alive && !g.over) { const v = view.cam.position.clone().set(t.x, (t.y || 0) + y, t.z), d = Math.round(Math.hypot(t.x - me.x, t.z - me.z)); v.applyMatrix4(view.cam.matrixWorldInverse); const back = v.z > 0; v.applyMatrix4(view.cam.projectionMatrix); let x = v.x, q = v.y; if (back) { x = -x || 0.01; q = -0.8; x = x > 0 ? 0.92 : -0.92; } x = Math.max(-0.92, Math.min(0.92, x)); q = Math.max(-0.8, Math.min(0.75, q)); a.style.display = 'block'; a.style.transform = `translate(${(x + 1) / 2 * innerWidth}px,${(1 - q) / 2 * innerHeight}px)`; txt('#arrow', `${label} ${d} m`); } else a.style.display = 'none'; }
   hudT -= dt; if (hudT > 0) return; hudT = 0.05;
-  const hp = Math.max(0, Math.ceil(me.hp)); txt('#hpN', String(hp)); $('#hpFill').setAttribute('y', 80 - hp * 0.8); $('#hpCrack').style.opacity = hp < 60 ? 1 : 0; txt('#amN', me.reload > 0 ? '...' : String(am[0])); txt('#amS', String(am[1])); txt('#gunN', me.reload > 0 ? 'Reloading' : w.name); txt('#nadeN', `Idli grenades: ${me.nades}`);
+  const hp = Math.max(0, Math.ceil(me.hp)); txt('#hpN', String(hp)); $('#hpFill').setAttribute('y', 80 - hp * 0.8); $('#hpCrack').style.opacity = hp < 60 ? 1 : 0; txt('#amN', me.reload > 0 ? '...' : String(am[0])); txt('#amS', String(am[1])); txt('#gunN', me.reload > 0 ? 'Reloading' : w.name); txt('#nadeN', `Grenades: ${me.nades}`);
   const t = Math.max(0, Math.ceil(g.over > 0 ? g.over : g.time)); txt('#clock', `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`); const all = [...g.ents.values()].sort((a, b) => b.pts - a.pts || a.deaths - b.deaths), u = g.mode === 'attend' ? '%' : '', A = $('#sA'), B = $('#sB');
   if (g.M.teams) { txt('#sA', `${TEAMS[0].name} ${Math.floor(g.score[0])}${u}`); txt('#sB', `${TEAMS[1].name} ${Math.floor(g.score[1])}${u}`); A.style.background = TEAMS[0].css; B.style.background = TEAMS[1].css; } else { txt('#sA', `You ${Math.round(me.pts)}`); const o = all.find(e => e !== me); txt('#sB', o ? `${o.name} ${Math.round(o.pts)}` : 'Nobody else'); A.style.background = B.style.background = ''; }
   txt('#objText', g.mode === 'ticket' ? (g.obj.by === me.id ? 'You have the hall ticket. Stay alive' : g.obj.by ? `${nameOf(g.obj.by)} has the hall ticket` : 'The hall ticket is up for grabs') : g.mode === 'attend' ? `Class: ${classrooms[g.obj.i].n}, ${Math.ceil(g.obj.t)} s left` : '');

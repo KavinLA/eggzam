@@ -53,6 +53,9 @@ Changed for play:
 
 Nine buildings can be entered. Each has doors, stairs and an upper floor with windows, and its own furniture: bookshelves in the library, seats in Anna Auditorium, machines in G.D. Naidu, computers in Technology Tower, lab benches in Pearl Research Park. The Foodys roof and the railway can be climbed.
 
+## Footsteps
+You hear other eggs walk within 24 m, from the side they are on (the browser's HRTF panner, made for headphones). Steps get louder as they come closer, duller behind a wall, and team mates are quieter. The Settings switch is on at first. It applies to everyone, bots included, but bots do not listen for you.
+
 ## Look
 The menu is an answer sheet: cream paper, blue ink, a red margin line, and yolk yellow for the one main button. Signs use Bungee, text uses Atkinson Hyperlegible. The 3D scene is a warm, sunny cartoon campus with textured walls, grass, flowers, moving water and Vellore's rocky hills on the skyline. Each class has its own clothes, in the team colour in team modes. There are no image, model or audio files; everything is drawn or synthesised in code.
 

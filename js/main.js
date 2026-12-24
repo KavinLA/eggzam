@@ -3,13 +3,14 @@ import { WEAPONS, CLASSES, MODES, LEVELS, TEAMS, SHELLS, HATS } from './data.js'
 import { SIZE, zones, classrooms, pickups } from './map.js';
 import { Game, cleanName } from './game.js';
 import { View, paintPlan, PLAN } from './view.js';
-import { play, wake, setVol, sound } from './sound.js';
+import { play, wake, setVol, sound, footsteps } from './sound.js';
+import { sees } from './world.js';
 import { hostRoom, joinRoom } from './net.js';
 const $ = s => document.querySelector(s), body = document.body, el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 const touch = matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches;
 
 /* ---------- saved choices ---------- */
-let P = { name: '', cls: 'topper', shell: 0, hat: 1, mode: 'ffa', bots: 7, level: 'easy', sens: 1, fov: 78, vol: 0.6 };
+let P = { name: '', cls: 'topper', shell: 0, hat: 1, mode: 'ffa', bots: 7, level: 'easy', sens: 1, fov: 78, vol: 0.6, ears: true };
 try { P = { ...P, ...JSON.parse(localStorage.getItem('eggzam') || '{}') }; } catch {}
 if (!CLASSES[P.cls]) P.cls = 'topper'; if (!MODES[P.mode]) P.mode = 'ffa'; if (!LEVELS[P.level]) P.level = 'easy';
 const save = () => { try { localStorage.setItem('eggzam', JSON.stringify(P)); } catch {} };
@@ -28,7 +29,7 @@ const fillSel = (id, list, key, f = v => v) => { const s = $(id); for (const [v,
 fillSel('#hat', HATS.map((h, i) => [i, h]), 'hat', Number); fillSel('#bots', [0, 3, 5, 7, 9].map(n => [n, n || 'None']), 'bots', Number); fillSel('#level', Object.entries(LEVELS).map(([k, l], i) => [k, `${l.name} (${['easy', 'medium', 'hard'][i]})`]), 'level');
 $('#name').value = P.name; $('#name').oninput = e => { P.name = e.target.value; save(); }; texts();
 for (const [id, k, f] of [['#sens', 'sens'], ['#fov', 'fov', v => { if (view) view.fov = v; }], ['#vol', 'vol', setVol]]) { $(id).value = P[k]; $(id).oninput = e => { P[k] = +e.target.value; f?.(P[k]); save(); }; }
-sound.vol = P.vol;
+sound.vol = P.vol; $('#ears').checked = P.ears; $('#ears').onchange = e => { P.ears = e.target.checked; save(); };
 for (const [k, t] of [['W A S D', 'Move'], ['Mouse', 'Look'], ['Left click', 'Fire'], ['Right click', 'Aim'], ['Space', 'Jump'], ['R', 'Reload'], ['1, 2, E or wheel', 'Switch gun'], ['Q or G', 'Throw a grenade'], ['F', 'Melee'], ['Tab', 'Scores'], ['M', 'Campus map'], ['Enter', 'Chat'], ['Esc', 'Pause']]) $('#keys').append(el('dt', '', k), el('dd', '', t));
 addEventListener('click', e => { const o = e.target.closest('[data-open]'), c = e.target.closest('[data-close]'); if (o) { $('#' + o.dataset.open).hidden = false; $('#' + o.dataset.open + ' [data-close]').focus(); } if (c) { c.closest('.veil').hidden = true; if (game && $('#pause').hidden) grab(); } });
 const say = t => { $('#msg').textContent = t; };
@@ -158,7 +159,7 @@ let boardKey = ''; function board(all) { const g = game, rows = all.map(e => [e.
 const halted = () => game?.host && !room && !open(); // a solo game stops while a panel is open
 let last = 0; function step(now, draw) {
   const dt = Math.min(0.1, (now - last) / 1000 || 0.016); last = now; if (draw && !game) return view.menu(dt, look(), now / 1000);
-  if (!game) return; if (!halted()) { const n = Math.ceil(dt / 0.034); for (let i = 0; i < n && game; i++) game.tick(dt / n, control); } if (!game || !draw) return; view.frame(halted() ? 0 : dt, game, watch); hud(dt);
+  if (!game) return; if (!halted()) { const n = Math.ceil(dt / 0.034); for (let i = 0; i < n && game; i++) game.tick(dt / n, control); } if (!game || !draw) return; if (P.ears && P.vol > 0) footsteps(game.ents, game.me, game.M.teams, sees); view.frame(halted() ? 0 : dt, game, watch); hud(dt);
 }
 (async () => {
   await Promise.race([Promise.all([document.fonts.load('400 40px Bungee'), document.fonts.load('700 40px "Atkinson Hyperlegible"')]), new Promise(r => setTimeout(r, 2500))]).catch(() => {});

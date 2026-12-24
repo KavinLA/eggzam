@@ -50,3 +50,4 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;margin:0}dt{font-wei
 @media(max-height:480px){#menu{padding-top:16px}#hp svg{width:44px}#touch [data-t=zoom]{bottom:220px}#mini,#mini canvas{width:90px}#mini canvas{height:90px}#stick{bottom:84px}#place{display:none}}
 @media(prefers-reduced-motion:reduce){#big{transition:none}}
 .opt small{display:block;font-weight:400;font-size:12.5px;opacity:.85}
+.tick{display:flex;gap:8px;align-items:center}.tick input{width:18px;height:18px;flex:none}

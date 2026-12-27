@@ -16,16 +16,16 @@ function goal(g, e) {
   if (e.ammo[0][1] === 0) { const a = PICK.map((p, i) => [p, i]).filter(([p, i]) => p.t === 'ammo' && g.pick[i] <= 0); if (a.length) { const [p] = any(a); return nodeAt(p.x, p.y, p.z); } }
   const foes = [...g.ents.values()].filter(t => t.alive && g.enemies(e, t));
   if (foes.length && Math.random() < 0.75) { foes.sort((a, b) => Math.hypot(a.x - e.x, a.z - e.z) - Math.hypot(b.x - e.x, b.z - e.z)); const f = foes[Math.min(foes.length - 1, Math.floor(Math.random() * 3))]; return near(f.x, f.y, f.z, 8); }
-  return any(nodes);
+  let b = null; for (let i = 0; i < 4; i++) { const n = any(nodes); if (!b || Math.hypot(n.x - e.x, n.z - e.z) < Math.hypot(b.x - e.x, b.z - e.z)) b = n; } return b;
 }
 export function think(g, e, dt) {
-  const L = g.level, a = e.ai ||= { look: Math.random() * 0.2, foe: null, seen: 0, path: null, i: 0, repath: 0, strafe: 1, swap: 0, ex: 0, ey: 0, stuck: 0, lx: e.x, lz: e.z, hold: 0 };
+  const L = g.level, a = e.ai ||= { look: Math.random() * 0.2, foe: null, seen: 0, path: null, i: 0, repath: 0, ex: 0, ey: 0, stuck: 0, lx: e.x, lz: e.z, hold: 0, stand: 0, walk: 0, since: 0, dealt: 0 };
   // eyes
   a.look -= dt;
   if (a.look <= 0) {
-    a.look = 0.18 + Math.random() * 0.1; let best = null, bd = 48; const fx = -Math.sin(e.yaw), fz = -Math.cos(e.yaw);
+    a.look = 0.18 + Math.random() * 0.1; let best = null, bd = L.eyes; const fx = -Math.sin(e.yaw), fz = -Math.cos(e.yaw);
     for (const t of g.ents.values()) {
-      if (!t.alive || !g.enemies(e, t) || t.shield > 0) continue; const x = t.x - e.x, z = t.z - e.z, d = Math.hypot(x, z) * (t === a.foe ? 0.7 : 1); if (d > bd) continue;
+      if (!t.alive || !g.enemies(e, t) || t.shield > 0) continue; if (!t.bot) { let n = 0; for (const o of g.ents.values()) if (o !== e && o.bot && o.alive && o.ai?.foe === t) n++; if (n >= L.gang) continue; } const x = t.x - e.x, z = t.z - e.z, d = Math.hypot(x, z) * (t === a.foe ? 0.7 : 1); if (d > bd) continue;
       if (d > 5 && t !== a.foe && a.hitBy !== t.id && (x * fx + z * fz) / (Math.hypot(x, z) || 1) < 0.35) continue;
       if (sees(e.x, e.y + EYE, e.z, t.x, t.y + 1, t.z)) { best = t; bd = d; }
     }
@@ -40,16 +40,17 @@ export function think(g, e, dt) {
   if (f) {
     a.seen += dt; const x = f.x - e.x, z = f.z - e.z, d = Math.hypot(x, z), key = g.gun(e), w = WEAPONS[key], want = RANGE[key], lead = w.proj ? d / 26 : 0;
     yaw = Math.atan2(-(x + f.vx * lead), -(z + f.vz * lead)) + a.ex; pitch = Math.atan2(f.y + (w.proj ? 0.3 + d * d * 0.0067 : 0.85) - e.y - EYE, d) + a.ey;
-    a.swap -= dt; if (a.swap <= 0) { a.swap = 0.6 + Math.random(); a.strafe = Math.random() < 0.5 ? -1 : 1; }
-    // Off the path only on open flat ground; indoors and on stairs, keep to the path.
-    const obj = (g.mode === 'attend' || g.obj?.by === e.id) && Math.random() < 0.98;
-    if (e.y < 0.1 && !obj && d < want * 1.6) { const s = a.strafe; mx = -z / d * s + x / d * (d > want ? 0.8 : d < want * 0.5 ? -0.8 : 0); mz = x / d * s + z / d * (d > want ? 0.8 : d < want * 0.5 ? -0.8 : 0); jump = Math.random() < dt * 0.4; if (a.repath > 1.5) a.repath = 1.5; }
-    if (a.seen > L.react && Math.abs(turn(e.yaw, yaw)) < 0.12 && (!w.proj || d > 5)) { if (w.auto ? Math.sin(g.clock * 5 + e.id) > -0.5 : Math.random() < dt * 7) g.fire(e); }
-    if (e.nades && a.seen > 1.2 && d > 9 && d < 24 && Math.random() < dt * 0.12) { const p = e.pitch; e.pitch = 0.1 + d * 0.012; g.nade(e); e.pitch = p; }
-    if (d < 1.8 && Math.random() < dt * 3) g.whack(e);
+    // Stand still to fight. Walk again, guns down, if the foe is out of range or nothing has landed for a while.
+    a.walk -= dt; if (a.stand > 0 && g.clock - Math.max(a.dealt, a.since) > 7) { a.walk = 2.5; a.stand = 0; }
+    if (a.walk <= 0 && d < Math.min(L.eyes, want * 2)) { if (!a.stand) a.since = g.clock; a.stand += dt; mx = mz = 0; jump = false; a.stuck = 0; } else { a.stand = 0; if (nx) { yaw = Math.atan2(-mx, -mz); pitch = 0; } }
+    if (a.stand > L.react && Math.hypot(e.vx, e.vz) < 0.4 && Math.abs(turn(e.yaw, yaw)) < 0.12 && (!w.proj || d > 5)) {
+      if (w.auto) { a.burst = (a.burst ?? 0.6) - dt; if (a.burst > 0) g.fire(e); else if (a.burst < -L.rest) a.burst = 0.35 + Math.random() * 0.35; } else if (Math.random() < dt * 2.5 / (0.4 + L.rest)) g.fire(e);
+      if (e.nades && d > 9 && d < 24 && Math.random() < dt * L.nade) { const p = e.pitch; e.pitch = 0.1 + d * 0.012; g.nade(e); e.pitch = p; }
+      if (d < 1.8 && Math.random() < dt * 1.5) g.whack(e);
+    }
     if (e.ammo[e.slot][0] === 0 && e.slot === 0 && d < 12) g.swap(e, 1);
-  } else { if (e.slot && e.reload <= 0 && (e.ammo[0][0] || e.ammo[0][1])) g.swap(e, 0); if (e.ammo[e.slot][0] < WEAPONS[g.gun(e)].mag * 0.5) g.startReload(e); }
+  } else { a.stand = 0; if (e.slot && e.reload <= 0 && (e.ammo[0][0] || e.ammo[0][1])) g.swap(e, 0); if (e.ammo[e.slot][0] < WEAPONS[g.gun(e)].mag * 0.5) g.startReload(e); }
   a.hold = g.mode === 'attend' && !nx;
   const k = 1 - Math.exp(-dt * L.turn); e.yaw += turn(e.yaw, yaw) * k; e.pitch += (pitch - e.pitch) * k;
-  const s = Math.sin(e.yaw), c = Math.cos(e.yaw); fwd = -s * mx - c * mz; side = c * mx - s * mz; g.drive(e, dt, fwd, side, jump);
+  const s = Math.sin(e.yaw), c = Math.cos(e.yaw); fwd = -s * mx - c * mz; side = c * mx - s * mz; g.drive(e, dt, fwd, side, jump, L.pace);
 }

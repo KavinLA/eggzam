@@ -1,6 +1,6 @@
 // Collision, ray casting and the bots' path grid, all built from the boxes in map.js.
-import { boxes, SIZE, water, CENTRE } from './map.js';
-export const R = 0.4, H = 1.5, STEP = 0.55;
+import { boxes, SIZE, water, CENTRE, ladders } from './map.js';
+export const R = 0.4, H = 1.5, STEP = 0.55, REACH = 2.2; // REACH: how far above its feet an egg can grab a ledge
 export const solids = boxes.filter(b => b.solid);
 const CELL = 4, NX = Math.ceil((SIZE.x1 - SIZE.x0) / CELL), NZ = Math.ceil((SIZE.z1 - SIZE.z0) / CELL);
 const hash = Array.from({ length: NX * NZ }, () => []);
@@ -20,6 +20,9 @@ function overlap(x, y, z, r = R, h = H) {
 export const free = (x, y, z, r, h) => !overlap(x, y, z, r, h);
 export const inWater = e => e.y < 0.3 && water.some(w => e.x > w.x0 && e.x < w.x1 && e.z > w.z0 && e.z < w.z1);
 
+// The ladder an egg is pushing against, if any. ux, uz: which way it wants to go.
+export function onLadder(e, ux, uz) { for (const l of ladders) { if (e.y > l.y - 0.02) continue; const dx = e.x - l.x, dz = e.z - l.z, out = dx * l.nx + dz * l.nz; if (out > -0.1 && out < 0.95 && Math.abs(dx * l.nz) + Math.abs(dz * l.nx) < 0.75) return { l, push: -(ux * l.nx + uz * l.nz) }; } return null; }
+
 export function moveEgg(e, dt) {
   const n = Math.max(1, Math.ceil(Math.hypot(e.vx, e.vy, e.vz) * dt / 0.3)), s = dt / n;
   for (let i = 0; i < n; i++) {
@@ -27,7 +30,7 @@ export function moveEgg(e, dt) {
       const p = e[ax]; e[ax] += e['v' + ax] * s;
       const o = overlap(e.x, e.y, e.z);
       if (o) {
-        if (e.ground && o.top - e.y <= STEP && free(e.x, o.top, e.z)) e.y = o.top; else e[ax] = p;
+        if (e.ground && o.top - e.y <= STEP && free(e.x, o.top, e.z)) e.y = o.top; else { if (e.up && o.top - e.y <= REACH && o.top > e.y && e.vy > -9 && free(e.x, o.top, e.z)) { e.vy = Math.max(e.vy, Math.sqrt(40 * (o.top - e.y)) + 0.8); e.ground = false; } e[ax] = p; } // Space held against a ledge: up you go
       }
     }
     e.vy -= 20 * s; const wasGround = e.ground; e.ground = false; e.y += e.vy * s;

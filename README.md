@@ -1,6 +1,6 @@
 # Eggzam
 
-A free browser shooter with eggs, set on a small-scale VIT Vellore campus. Play against bots, or make a room and share its code with friends.
+A free browser shooter with eggs, set on a small-scale VIT Vellore campus. Play against bots, roam the campus with no fighting, or make a room and share its code with friends.
 
 Play: https://kavinla.github.io/eggzam/
 

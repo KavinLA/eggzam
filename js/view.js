@@ -1,6 +1,6 @@
 // Everything on the 3D canvas: campus, eggs, first-person gun, effects and the campus map picture.
 import * as T from '../vendor/three.min.js';
-import { boxes, signs, trees, zones, pickups, classrooms, SIZE, CENTRE } from './map.js';
+import { boxes, roads, LAKE, signs, trees, zones, pickups, classrooms, SIZE, CENTRE } from './map.js';
 import { WEAPONS, CLASSES, TEAMS, SHELLS } from './data.js';
 import { eggModel, firstPerson, SIGHT, grenadeModel, shellModel, mat, part, cube, ball, tube } from './models.js';
 import { buildScene, canvas, tex, hex, isFlat } from './scene.js';
@@ -13,17 +13,19 @@ export const PLAN = 8;
 export function paintPlan(labels) {
   const c = canvas(W * PLAN, D * PLAN), g = c.getContext('2d'); g.scale(PLAN, PLAN); g.translate(-SIZE.x0, -SIZE.z0);
   for (const b of boxes) if (isFlat(b)) { g.fillStyle = hex(b.c); g.fillRect(b.x0, b.z0, b.x1 - b.x0, b.z1 - b.z0); }
+  g.lineJoin = g.lineCap = 'round'; for (const r of roads) { g.strokeStyle = hex(r.c); g.lineWidth = r.w; g.beginPath(); r.p.forEach(([x, z], i) => i ? g.lineTo(x, z) : g.moveTo(x, z)); g.stroke(); }
+  g.fillStyle = '#4aa8c9'; g.beginPath(); LAKE.forEach(([x, z], i) => i ? g.lineTo(x, z) : g.moveTo(x, z)); g.fill(); g.fillRect(2, -80, 5, 9);
   for (const t of trees) { g.fillStyle = '#3f7d35'; g.beginPath(); g.arc(t.x, t.z, 1.3 * t.s, 0, 7); g.fill(); }
-  for (const b of [...boxes].filter(b => b.solid && b.y1 - b.y0 > 0.3).sort((a, b) => a.y1 - b.y1)) { g.fillStyle = hex(b.c); g.fillRect(b.x0, b.z0, b.x1 - b.x0, b.z1 - b.z0); }
-  g.strokeStyle = '#1d2a5a'; g.lineWidth = 0.35; for (const z of zones) if (!/LAKE|STADIUM|GATE|GROUND|COURT|WOODYS|RAILWAY/.test(z.s)) g.strokeRect(z.x0, z.z0, z.x1 - z.x0, z.z1 - z.z0);
-  if (labels) { g.textAlign = 'center'; g.textBaseline = 'middle'; for (const z of zones) { const t = z.s; g.font = '700 2.5px "Atkinson Hyperlegible",sans-serif'; const w = g.measureText(t).width + 1.4, x = (z.x0 + z.x1) / 2, y = (z.z0 + z.z1) / 2; g.fillStyle = '#fffaf0'; g.fillRect(x - w / 2, y - 1.7, w, 3.4); g.fillStyle = '#1d2a5a'; g.fillText(t, x, y + 0.1); } }
+  for (const b of [...boxes].filter(b => b.solid && b.y1 - b.y0 > 0.3 && !(b.hidden && b.y1 - b.y0 === 40)).sort((a, b) => a.y1 - b.y1)) { g.fillStyle = hex(b.c); g.fillRect(b.x0, b.z0, b.x1 - b.x0, b.z1 - b.z0); }
+  g.strokeStyle = '#1d2a5a'; g.lineWidth = 0.35; for (const z of zones) if (!/LAKE|GATE|GROUND|COURT|WOODYS|POOL|GREENOS|VOLLEY|BASKET|TENNIS/.test(z.s)) g.strokeRect(z.x0, z.z0, z.x1 - z.x0, z.z1 - z.z0);
+  if (labels) { g.textAlign = 'center'; g.textBaseline = 'middle'; const seen = []; for (const z of [...zones].sort((a, b) => (/COURT|VOLLEY|BASKET|TENNIS|MH 2/.test(a.s) - /COURT|VOLLEY|BASKET|TENNIS|MH 2/.test(b.s)) || (b.x1 - b.x0) * (b.z1 - b.z0) - (a.x1 - a.x0) * (a.z1 - a.z0))) { const t = z.s; g.font = '700 2.4px "Atkinson Hyperlegible",sans-serif'; const w = g.measureText(t).width + 1, x = (z.x0 + z.x1) / 2, y0 = (z.z0 + z.z1) / 2; for (const dy of [0, 3, -3, 5.5, -5.5]) { const y = y0 + dy; if (seen.some(q => Math.abs(q[0] - x) < (q[2] + w) / 2 && Math.abs(q[1] - y) < 2.9)) continue; seen.push([x, y, w]); g.fillStyle = '#fffaf0'; g.fillRect(x - w / 2, y - 1.4, w, 2.8); g.fillStyle = '#1d2a5a'; g.fillText(t, x, y + 0.1); break; } } }
   return c;
 }
 
 export class View {
   constructor(el) {
     this.r = new T.WebGLRenderer({ canvas: el, antialias: true, powerPreference: 'high-performance' }); this.r.shadowMap.enabled = true; this.r.shadowMap.type = T.PCFShadowMap; this.r.autoClear = false;
-    this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(75, 1, 0.08, 700); this.cam.rotation.order = 'YXZ'; this.scene.fog = new T.Fog(0xd6e8ee, 80, 380);
+    this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(75, 1, 0.08, 700); this.cam.rotation.order = 'YXZ'; this.scene.fog = new T.Fog(0xd6e8ee, 90, 420);
     this.vm = new T.Scene(); this.vmCam = new T.PerspectiveCamera(58, 1, 0.01, 10); this.vm.add(new T.HemisphereLight(0xffffff, 0x99886a, 2.6)); const vl = new T.DirectionalLight(0xfff2d0, 2); vl.position.set(-1, 2, 1); this.vm.add(vl);
     this.gunG = new T.Group(); this.gunG.scale.setScalar(0.95); this.vm.add(this.gunG); this.eggs = new Map(); this.projs = new Map(); this.kick = 0; this.bob = 0; this.shake = 0; this.eyeY = null; this.quality = 1; this.slow = 0;
     this.buildWorld(); this.buildFx(); addEventListener('resize', () => this.size()); this.size();
@@ -31,7 +33,7 @@ export class View {
   size() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(Math.min(devicePixelRatio, 2) * this.quality); this.r.setSize(w, h, false); this.cam.aspect = this.vmCam.aspect = w / h; this.cam.updateProjectionMatrix(); this.vmCam.updateProjectionMatrix(); }
   buildWorld() {
     const S = this.scene; S.add(new T.HemisphereLight(0xe6f2ff, 0xd9c4a0, 1.95));
-    const sun = new T.DirectionalLight(0xffe6b8, 2.6); sun.position.set(-55, 80, 48); sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -98, right: 98, top: 72, bottom: -72, near: 1, far: 240 }); sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; S.add(sun);
+    const sun = new T.DirectionalLight(0xffe6b8, 2.6); { const mx = (SIZE.x0 + SIZE.x1) / 2, mz = (SIZE.z0 + SIZE.z1) / 2; sun.position.set(mx - 82, 120, mz + 72); sun.target.position.set(mx, 0, mz); S.add(sun.target); } sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -150, right: 150, top: 118, bottom: -118, near: 1, far: 360 }); sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; S.add(sun);
     this.r.shadowMap.autoUpdate = false; this.r.shadowMap.needsUpdate = true;
     this.world = buildScene(S, matchMedia('(pointer:coarse)').matches);
     // pickups
@@ -69,8 +71,8 @@ export class View {
   }
   drop(id) { const v = this.eggs.get(id); if (v) { this.scene.remove(v.g); v.tag.material.map.dispose(); this.eggs.delete(id); } }
   clear() { for (const id of [...this.eggs.keys()]) this.drop(id); for (const m of this.projs.values()) this.scene.remove(m); this.projs.clear(); for (const y of this.yolks) y.visible = false; }
-  effects(dt) {
-    this.world.tick(dt, this.cam);
+  effects(dt, rail) {
+    this.world.tick(dt, this.cam, rail);
     for (let i = 0; i < 420; i++) { const b = this.bits[i], o = this.tmp; if (b) { b.t -= dt; b.vy -= 13 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.y < 0.03) { b.y = 0.03; b.vy *= -0.3; b.vx *= 0.7; b.vz *= 0.7; } o.position.set(b.x, b.y, b.z); o.rotation.set(b.r + b.t * 5, b.r, 0); const s = b.s * Math.min(1, b.t * 4); o.scale.set(s, s * 0.35, s); this.bitM.setColorAt(i, this.col.set(b.c)); } else o.scale.setScalar(0); o.updateMatrix(); this.bitM.setMatrixAt(i, o.matrix); if (!b && i > (this.lastBits || 0)) break; }
     this.lastBits = this.bits.length; this.bits = this.bits.filter(b => b.t > 0); this.bitM.instanceMatrix.needsUpdate = this.bitM.instanceColor.needsUpdate = true;
     for (const t of this.tr) if (t.t > 0) { t.t -= dt; t.m.material.opacity = Math.max(0, t.t / 0.09); if (t.t <= 0) t.m.visible = false; }
@@ -82,7 +84,7 @@ export class View {
     const key = JSON.stringify(look); if (this.mk !== key) { if (this.mEgg) this.scene.remove(this.mEgg.g); this.mk = key; this.mEgg = eggModel({ ...look, team: 0 }, false); this.scene.add(this.mEgg.g); }
     const a = now * 0.09, c = this.cam, narrow = innerWidth < 860; this.mEgg.g.visible = true; this.mEgg.g.position.set(CENTRE.x, 0, CENTRE.z); this.mEgg.g.rotation.y = a + 0.35 + Math.sin(now * 0.7) * 0.25; { const b = now % 3.4; this.mEgg.eyes.scale.y = b < 0.13 ? 0.12 : 1; } this.mEgg.body.position.y = Math.abs(Math.sin(now * 2.2)) * 0.05;
     c.position.set(CENTRE.x + Math.sin(a + Math.PI) * 4, 1.25, CENTRE.z + Math.cos(a + Math.PI) * 4); c.rotation.set(0, a + Math.PI, 0); c.fov = 50; if (!narrow) c.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.22, -innerHeight * 0.02, innerWidth, innerHeight); else c.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.3, innerWidth, innerHeight); c.updateProjectionMatrix();
-    this.picks.forEach(p => { p.i.rotation.y += dt; }); this.ticket.visible = this.ring.visible = false; this.effects(dt); this.r.clear(); this.r.render(this.scene, c);
+    this.picks.forEach(p => { p.i.rotation.y += dt; p.g.visible = Math.hypot(p.g.position.x - c.position.x, p.g.position.z - c.position.z) < 40; }); this.ticket.visible = this.ring.visible = false; this.effects(dt, now); this.r.clear(); this.r.render(this.scene, c);
   }
   frame(dt, g, watch) {
     if (this.mEgg) this.mEgg.g.visible = false; const me = g.me, c = this.cam, now = g.clock;
@@ -99,23 +101,23 @@ export class View {
       const v = this.egg(e, g); v.g.visible = e.alive && e !== me; if (!v.g.visible) continue; v.g.position.set(e.x, e.y, e.z); v.g.rotation.y = e.yaw;
       const sp = Math.hypot(e.vx, e.vz); v.walk += dt * sp * 1.9; v.recoil *= Math.exp(-dt * 14); v.body.position.y = 0.05 + Math.abs(Math.sin(v.walk)) * 0.07 * Math.min(1, sp / 4); v.body.rotation.z = Math.sin(v.walk) * 0.06 * Math.min(1, sp / 4); v.body.rotation.x = -e.pitch * 0.12 - Math.min(0.12, sp * 0.014);
       v.feet.forEach((f, i) => { const q = v.walk + i * Math.PI; f.position.z = -0.03 + Math.cos(q) * 0.22 * Math.min(1, sp / 4); f.position.y = 0.05 + Math.max(0, Math.sin(q)) * 0.12 * Math.min(1, sp / 4); });
-      v.arm.rotation.x = e.pitch + (e.reload > 0 ? -0.7 : 0); v.arm.position.z = -0.3 + v.recoil; v.guns[0].visible = !e.slot; v.guns[1].visible = !!e.slot; v.crack.visible = e.hp < 60; { const b = (now + e.id * 1.7) % 3.4; v.eyes.scale.y = b < 0.13 ? 0.12 : 1; } v.shell.material.emissive.setHex(e.boost > 0 ? 0x7a4b00 : e.shield > 0 ? 0x224488 : 0);
+      v.arm.rotation.x = e.pitch + (e.reload > 0 ? -0.7 : 0); v.arm.position.z = -0.3 + v.recoil; v.guns[0].visible = !e.slot && !g.M.free; v.guns[1].visible = !!e.slot && !g.M.free; v.crack.visible = e.hp < 60; { const b = (now + e.id * 1.7) % 3.4; v.eyes.scale.y = b < 0.13 ? 0.12 : 1; } v.shell.material.emissive.setHex(e.boost > 0 ? 0x7a4b00 : e.shield > 0 ? 0x224488 : 0);
       const ally = g.M.teams && e.team === me.team; v.seenT -= dt; if (v.seenT <= 0) { v.seenT = 0.25; v.seen = ally || sees(c.position.x, c.position.y, c.position.z, e.x, e.y + 1.2, e.z); } v.tag.visible = v.seen; v.tag.material.depthTest = !ally; const d = Math.hypot(e.x - c.position.x, e.z - c.position.z), s = Math.min(2.6, Math.max(1, d / 14)) * c.fov / 75; v.tag.scale.set(2.2 * s, 0.41 * s, 1);
     }
     // projectiles
     for (const [p, m] of this.projs) if (p.dead || !g.projs.includes(p)) { this.scene.remove(m); this.projs.delete(p); }
     for (const p of g.projs) { let m = this.projs.get(p); if (!m) { m = new T.Group(); m.add(p.t0 === 'nade' ? grenadeModel() : shellModel()); this.scene.add(m); this.projs.set(p, m); } m.position.set(p.x, p.y, p.z); m.rotation.set(p.t * 9, p.t * 4, 0); }
-    this.picks.forEach((p, i) => { p.g.visible = g.pick[i] <= 0; p.i.rotation.y += dt * 1.6; p.i.position.y = Math.sin(now * 2 + i) * 0.08 + 0.08; });
+    this.picks.forEach((p, i) => { p.g.visible = !g.M.free && g.pick[i] <= 0 && Math.hypot(p.g.position.x - c.position.x, p.g.position.z - c.position.z) < 50; p.i.rotation.y += dt * 1.6; p.i.position.y = Math.sin(now * 2 + i) * 0.08 + 0.08; });
     const o = g.obj; this.ticket.visible = g.mode === 'ticket' && !!o && o.by !== me.id; if (this.ticket.visible) { const h = g.ents.get(o.by); this.ticket.position.set(h ? h.x : o.x, (h ? h.y + 2.5 : o.y + 1) + Math.sin(now * 3) * 0.12, h ? h.z : o.z); this.ticket.rotation.y = now * 2; }
     this.ring.visible = g.mode === 'attend' && !!o; if (this.ring.visible) { const q = classrooms[o.i]; this.ring.position.set(q.x, 1.7, q.z); this.ring.scale.set(q.r, 1, q.r); this.ring.material.color.set(o.own === 0 || o.own === 1 ? TEAMS[o.own].c : 0xf7c948); }
-    this.effects(dt);
+    this.effects(dt, g.rail);
     // first-person gun
     const vk = key + me.shell + me.cls + me.team; if (this.vk !== vk) { this.vk = vk; if (this.vg) this.gunG.remove(this.vg); this.vg = firstPerson(key, me.shell, g.M.teams ? TEAMS[me.team].c : CLASSES[me.cls].kit); this.gunG.add(this.vg); this.raise = 1; }
     this.raise = Math.max(0, (this.raise || 0) - dt * 4); this.whackT = Math.max(0, (this.whackT || 0) - dt * 3.2);
     const z = this.zoomK, rl = me.reload > 0 ? Math.sin(Math.PI * Math.min(1, me.reload / w.reload)) : 0, k = this.kick, wh = Math.sin(this.whackT * Math.PI), mv = Math.min(1, Math.hypot(me.vx, me.vz) / 6) * (1 - z);
     this.gunG.position.set(0.24 * (1 - z) * Math.min(1, innerWidth / innerHeight) + Math.cos(this.bob * 0.5) * 0.012 * mv - wh * 0.2, -0.23 * (1 - z) - SIGHT[key] * 0.95 * z + Math.sin(this.bob) * 0.01 * mv - rl * 0.14 - this.raise * 0.3, -0.52 + k * 1.5 - wh * 0.3); this.gunG.rotation.set(k * 2 - rl * 0.7 - this.raise * 0.6, 0.05 * (1 - z) + wh * 0.9, rl * 0.35);
     this.flash.visible = me.alive && k > 0 && now - (this.fired || -9) < 0.045; this.flash.position.set(this.gunG.position.x, this.gunG.position.y + 0.03, -1.15); this.flash.rotation.z = now * 50;
-    this.gunG.visible = me.alive && !(w.scope && z > 0.6);
+    this.gunG.visible = me.alive && !g.M.free && !(w.scope && z > 0.6);
     this.r.clear(); this.r.render(this.scene, c); if (me.alive) { this.r.clearDepth(); this.r.render(this.vm, this.vmCam); }
     // drop the resolution if the machine is struggling
     if (dt > 0.03 && dt < 0.2) this.slow += dt; else this.slow = Math.max(0, this.slow - dt * 0.5); if (this.slow > 3 && this.quality > 0.5) { this.quality = Math.max(0.5, this.quality - 0.2); this.slow = 0; this.size(); this.world.lite(); }

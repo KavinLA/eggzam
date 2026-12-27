@@ -11,6 +11,7 @@ const S = {
   launcher: (v, p) => { tone(190, 620, 0.13, 0.5 * v, 'sine', 0, p); hiss(900, 0.12, 0.3 * v, 'lowpass', 0, p); }, nade: (v, p) => hiss(700, 0.16, 0.4 * v, 'bandpass', 0, p), boom: (v, p) => { hiss(620, 0.7, 1.1 * v, 'lowpass', 0, p); tone(95, 28, 0.5, 0.9 * v, 'sine', 0, p); hiss(4200, 0.25, 0.3 * v, 'highpass', 0.02, p); },
   hit: () => tone(1250, 900, 0.05, 0.28, 'triangle'), crit: () => { tone(1700, 1300, 0.07, 0.32, 'triangle'); }, hurt: () => { hiss(900, 0.12, 0.5); tone(240, 110, 0.12, 0.3, 'triangle'); }, crack: (v, p) => { hiss(5200, 0.06, 0.7 * v, 'highpass', 0, p); hiss(2600, 0.1, 0.5 * v, 'bandpass', 0.05, p); tone(300, 70, 0.22, 0.3 * v, 'sine', 0.05, p); },
   kill: () => { tone(660, 660, 0.09, 0.25, 'triangle'); tone(990, 990, 0.16, 0.25, 'triangle', 0.08); }, reload: () => { hiss(2500, 0.04, 0.35, 'bandpass', 0.08); hiss(1700, 0.05, 0.4, 'bandpass', 0.5); }, pick: () => { tone(520, 780, 0.1, 0.22, 'sine'); tone(880, 1040, 0.12, 0.2, 'sine', 0.07); }, step: v => hiss(420, 0.05, 0.13 * v), jump: () => tone(210, 380, 0.09, 0.12, 'sine'), empty: () => hiss(3000, 0.025, 0.25, 'bandpass'), whack: () => hiss(1100, 0.13, 0.45, 'bandpass'),
+  horn: (v, p) => { for (const f of [311, 370, 466]) { tone(f, f * 0.99, 1.1, 0.16 * v, 'sawtooth', 0, p); } },
   bell: () => { for (let i = 0; i < 9; i++) { tone(1480, 1460, 0.09, 0.12, 'square', i * 0.085); } }, say: () => tone(740, 740, 0.12, 0.16, 'sine'),
 };
 export function play(k, at, me) { if (!ac || !S[k] || sound.vol <= 0) return; let v = 1, p = 0; if (at && me) { const x = at.x - me.x, z = at.z - me.z, d = Math.hypot(x, z); v = Math.min(1, 1 / (1 + d * 0.09)) * (d > 75 ? 0 : 1); if (v < 0.02) return; p = Math.max(-0.8, Math.min(0.8, (x * Math.cos(me.yaw) - z * Math.sin(me.yaw)) / (d + 2))); } S[k](v, p); }
@@ -34,4 +35,10 @@ export function footsteps(ents, me, teams, sees, emit = footstep) {
     q.run += go; if (q.run < 2.2) continue; q.run = 0; const x = e.x - me.x, y = e.y - me.y, z = e.z - me.z; if (Math.hypot(x, y, z) > EARS) continue;
     const s = Math.sin(me.yaw), c = Math.cos(me.yaw); emit(x * c - z * s, y, x * s + z * c, teams && e.team === me.team ? 0.35 : 1, !sees(me.x, me.y + 1.2, me.z, e.x, e.y + 0.8, e.z));
   }
+}
+
+// The train: one looping rumble whose loudness (0 to 1) and side are set every frame.
+let rum; export function rumble(v, pan = 0) {
+  if (!ac || !noise) return; if (!rum) { if (v <= 0) return; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), p = ac.createStereoPanner(); s.buffer = noise; s.loop = true; f.type = 'lowpass'; f.frequency.value = 260; g.gain.value = 0; s.connect(f).connect(g).connect(p).connect(out); s.start(); rum = { g, p }; }
+  rum.g.gain.setTargetAtTime(v * (0.75 + 0.25 * Math.sin(ac.currentTime * 14)) * 1.1, ac.currentTime, 0.05); rum.p.pan.setTargetAtTime(Math.max(-0.8, Math.min(0.8, pan)), ac.currentTime, 0.05);
 }

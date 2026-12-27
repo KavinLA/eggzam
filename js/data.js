@@ -22,9 +22,16 @@ export const MODES = {
   ffa:    { name: 'Relative Grading', text: 'Everyone for themselves. First to 20 cracks.', goal: 20, unit: 'cracks' },
   teams:  { name: 'Slot Clash',       text: 'Morning slot against evening slot. First team to 40 cracks.', goal: 40, unit: 'cracks', teams: true },
   ticket: { name: 'Hall Ticket',      text: 'Grab the ticket and stay alive. Your team scores while one of you holds it. First to 90.', goal: 90, unit: 'points', teams: true },
+  roam:   { name: 'Free Roam',        text: 'No bots and no fighting. Walk, climb and look around, alone or with friends.', goal: 0, unit: '', free: true },
   attend: { name: '75% Attendance',   text: 'Stand in the marked classroom to gain attendance. It moves every 45 seconds. First to 75%.', goal: 75, unit: '%', teams: true },
 };
-export const LEVELS = { easy: { name: 'CAT-1', err: 0.085, react: 0.75, turn: 4 }, mid: { name: 'CAT-2', err: 0.045, react: 0.42, turn: 7 }, hard: { name: 'FAT', err: 0.02, react: 0.2, turn: 12 } };
+// err: aim error in radians. react: seconds of standing still before the first shot. dmg: share of the normal damage done to people.
+// pace: walking speed. rest: seconds between bursts. eyes: how far they notice you, in metres. gang: how many may fire at one person at a time.
+export const LEVELS = {
+  easy: { name: 'CAT-1', err: 0.15, react: 1.5, turn: 3, dmg: 0.4, pace: 0.55, rest: 1.6, eyes: 24, gang: 1, nade: 0 },
+  mid: { name: 'CAT-2', err: 0.1, react: 1, turn: 5, dmg: 0.55, pace: 0.7, rest: 1, eyes: 34, gang: 2, nade: 0.04 },
+  hard: { name: 'FAT', err: 0.055, react: 0.7, turn: 8, dmg: 0.8, pace: 0.85, rest: 0.6, eyes: 46, gang: 4, nade: 0.1 },
+};
 export const TEAMS = [{ name: 'Morning', c: 0x2f6fde, css: '#2f6fde' }, { name: 'Evening', c: 0xe2503a, css: '#e2503a' }];
 export const SHELLS = [0xfff3dd, 0xf0c79b, 0xb97a4b, 0xf7c948, 0x9ad0c2, 0xf3a6b5, 0xb8a5e3, 0x5b6270];
 export const HATS = ['None', 'Grad cap', 'Hard hat', 'Bucket hat', 'Headphones', 'Lab goggles'];

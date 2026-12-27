@@ -1,8 +1,8 @@
 // The simulation. One browser is the host: it owns bots, health, scores and pickups. Every browser moves its own egg and
 // works out its own hits; the host checks and applies them. A solo game is simply a host with nobody connected.
 import { WEAPONS, WKEYS, CLASSES, MODES, LEVELS, BOT_NAMES, SHELLS, HATS, ROUND, REST, NADE, FLASK_R } from './data.js';
-import { pickups as PICK, classrooms, CENTRE, SIZE } from './map.js';
-import { moveEgg, ray, rayHit, sees, groundNodes, nodeAt, inWater, free } from './world.js';
+import { pickups as PICK, classrooms, CENTRE, SIZE, GATE, lines, railZ, trainAt, TRAIN } from './map.js';
+import { moveEgg, ray, rayHit, sees, groundNodes, nodeAt, inWater, free, onLadder } from './world.js';
 import { think } from './bots.js';
 
 export const EYE = 1.18, HEAD = 1.02;
@@ -13,7 +13,7 @@ const cleanLook = p => ({ name: cleanName(p.name), cls: Object.hasOwn(CLASSES, p
 
 export class Game {
   constructor({ host, mode = 'ffa', bots = 0, level = 'mid', on, send }) {
-    Object.assign(this, { host, mode, level: LEVELS[level], on, send, ents: new Map(), projs: [], pick: PICK.map(() => 0), time: ROUND, over: 0, score: [0, 0], obj: null, me: null, seq: 1, pid: 1, clock: 0, snapT: 0, fill: bots });
+    Object.assign(this, { host, mode, level: LEVELS[level], on, send, ents: new Map(), projs: [], pick: PICK.map(() => 0), time: ROUND, over: 0, score: [0, 0], obj: null, me: null, seq: 1, pid: 1, clock: 0, snapT: 0, rail: 0, fill: MODES[mode].free ? 0 : bots });
     if (host) this.resetObj();
   }
   get M() { return MODES[this.mode]; }
@@ -41,12 +41,12 @@ export class Game {
   /* ----- messages ----- */
   emit(ev, skip) { this.apply(ev); this.send(ev, skip); }
   spawn(e) { // host
-    const foes = [...this.ents.values()].filter(o => o.alive && this.enemies(e, o)); let best = null, bs = -1e9;
-    for (let i = 0; i < 24; i++) {
-      const n = pick(groundNodes); let s = Math.random() * 6;
-      if (this.M.teams) s -= Math.max(0, (e.team ? 30 - n.x : n.x + 25)) * 1.5;
-      const d = Math.min(60, ...foes.map(f => Math.hypot(f.x - n.x, f.z - n.z))); s += Math.min(d, 28) - Math.max(0, d - 40) * 0.5;
-      if (d < 35 && foes.some(f => sees(f.x, f.y + EYE, f.z, n.x, EYE, n.z))) s -= 25;
+    const foes = [...this.ents.values()].filter(o => o.alive && this.enemies(e, o)); let best = null, bs = -1e9; const mates = [...this.ents.values()].filter(o => o !== e && o.alive && !foes.includes(o));
+    if (this.M.free) { const others = [...foes, ...mates], c = others.length ? pick(others) : GATE, l = groundNodes.filter(n => Math.hypot(n.x - c.x, n.z - c.z) < 9); best = pick(l.length ? l : groundNodes); }
+    else for (let i = 0; i < 70; i++) { // near the others, out of their sight, and by your own side in a team game
+      const n = pick(groundNodes); let s = Math.random() * 6; const near = (l, x) => Math.min(x, ...l.map(f => Math.hypot(f.x - n.x, f.z - n.z)));
+      if (this.M.teams) s -= Math.max(0, (e.team ? 5 - n.x : n.x + 25)) * 1.2 + Math.max(0, Math.abs(n.x + 10) - 75) + Math.max(0, near(mates, 60) - 30) * 0.4; else if (!foes.length) s -= Math.max(0, Math.hypot(n.x - CENTRE.x, n.z - CENTRE.z) - 45);
+      if (foes.length) { const d = near(foes, 300); s += Math.min(d, 28) - Math.max(0, d - 38) * 0.6; if (d < 35 && foes.some(f => sees(f.x, f.y + EYE, f.z, n.x, EYE, n.z))) s -= 25; }
       if (s > bs) { bs = s; best = n; }
     }
     this.emit({ k: 'spawn', id: e.id, x: best.x, y: best.y, z: best.z, cls: e.cls });
@@ -58,7 +58,7 @@ export class Game {
       case 'rem': this.ents.delete(ev.id); break;
       case 'spawn': if (!e) return; {
         const g = CLASSES[ev.cls].gun;
-        Object.assign(e, { cls: ev.cls, x: ev.x, y: ev.y, z: ev.z, vx: 0, vy: 0, vz: 0, hp: 100, alive: true, slot: 0, ammo: [[WEAPONS[g].mag, WEAPONS[g].spare], [WEAPONS.pistol.mag, WEAPONS.pistol.spare]], nades: 1, reload: 0, cool: 0.3, shield: 2, boost: 0, streak: 0, net: null, ai: null, yaw: Math.atan2(ev.x - CENTRE.x, ev.z - CENTRE.z), pitch: 0 });
+        Object.assign(e, { cls: ev.cls, x: ev.x, y: ev.y, z: ev.z, vx: 0, vy: 0, vz: 0, hp: 100, alive: true, slot: 0, ammo: [[WEAPONS[g].mag, WEAPONS[g].spare], [WEAPONS.pistol.mag, WEAPONS.pistol.spare]], nades: 1, reload: 0, cool: 0.3, shield: 2, boost: 0, streak: 0, net: null, ai: null, zip: null, up: false, yaw: Math.atan2(ev.x - CENTRE.x, ev.z - CENTRE.z), pitch: 0 });
       } break;
       case 'shot': if (e) e.shield = 0; break;
       case 'proj': if (!this.projs.some(p => p.pid === ev.pid)) this.projs.push({ ...ev, t: 0, mine: false }); break;
@@ -75,7 +75,7 @@ export class Game {
     if (t === 'ammo') { const g = WEAPONS[CLASSES[e.cls].gun]; if (e.ammo[0]) { e.ammo[0][1] = Math.min(g.spare, e.ammo[0][1] + Math.ceil(g.spare * 0.6)); e.ammo[1][1] = WEAPONS.pistol.spare; } }
     if (t === 'nade') e.nades = Math.min(3, e.nades + 1);
   }
-  welcome(id) { return { k: 'welcome', id, mode: this.mode, time: this.time, over: this.over, winner: this.winner, score: this.score, obj: this.obj, pick: this.pick, ents: [...this.ents.values()].map(e => ({ id: e.id, name: e.name, cls: e.cls, shell: e.shell, hat: e.hat, team: e.team, bot: e.bot, s: this.pack(e) })) }; }
+  welcome(id) { return { k: 'welcome', c: this.rail, id, mode: this.mode, time: this.time, over: this.over, winner: this.winner, score: this.score, obj: this.obj, pick: this.pick, ents: [...this.ents.values()].map(e => ({ id: e.id, name: e.name, cls: e.cls, shell: e.shell, hat: e.hat, team: e.team, bot: e.bot, s: this.pack(e) })) }; }
   join(w) { this.mode = w.mode; this.time = w.time; this.over = w.over; this.winner = w.winner; this.score = w.score; this.obj = w.obj; this.pick = w.pick; for (const p of w.ents) { const e = this.make(p); this.unpack(e, p.s, true); } this.setMe(w.id); }
   setMe(id) { this.me = this.ents.get(id); this.me.local = true; }
   pack(e) { const r = v => Math.round(v * 100) / 100; return [e.id, r(e.x), r(e.y), r(e.z), r(e.yaw), r(e.pitch), Math.ceil(e.hp), e.alive ? 1 : 0, e.slot, e.kills, e.deaths, Math.round(e.pts), e.boost > 0 ? 1 : 0, e.reload > 0 ? 1 : 0]; }
@@ -86,18 +86,20 @@ export class Game {
     if (!e.alive && s[7]) { e.x = s[1]; e.y = s[2]; e.z = s[3]; } e.alive = !!s[7];
   }
   fromHost(m) {
+    if (m.c !== undefined && Math.abs(m.c - this.rail) > 0.35) this.rail = m.c;
     if (m.k === 'welcome') return this.join(m);
     if (m.k === 'snap') { this.time = m.t; this.score = m.s; this.obj = m.o; for (const s of m.e) { const e = this.ents.get(s[0]); if (e) this.unpack(e, s); } return; }
     this.apply(m);
   }
   fromClient(id, m) { // host: nothing a client sends is trusted as it stands
     const e = this.ents.get(id); if (!e || !m) return;
-    if (m.k === 'st' && e.alive && Array.isArray(m.s)) { const [x, y, z, yaw, pitch, slot, rel] = m.s; e.net = { x: num(x, SIZE.x0 + 1, SIZE.x1 - 1), y: num(y, 0, 40), z: num(z, SIZE.z0 + 1, SIZE.z1 - 1), yaw: num(yaw, -1e4, 1e4), pitch: num(pitch, -1.6, 1.6) }; e.slot = slot ? 1 : 0; e.reload = rel ? 1 : 0; }
+    if (m.k === 'st' && e.alive && Array.isArray(m.s)) { const [x, y, z, yaw, pitch, slot, rel] = m.s; e.net = { x: num(x, SIZE.x0 + 1, SIZE.x1 - 1), y: num(y, 0, 60), z: num(z, SIZE.z0 + 1, SIZE.z1 - 1), yaw: num(yaw, -1e4, 1e4), pitch: num(pitch, -1.6, 1.6) }; e.slot = slot ? 1 : 0; e.reload = rel ? 1 : 0; }
     else if (m.k === 'spawn' && !e.alive && e.wait <= 0 && !this.over) { if (Object.hasOwn(CLASSES, m.cls)) e.cls = m.cls; this.spawn(e); }
-    else if (m.k === 'shot' && e.alive && WEAPONS[m.w] && Array.isArray(m.e)) this.emit({ k: 'shot', id, w: m.w, e: m.e.slice(0, 9).map(p => [num(p?.[0], -99, 99), num(p?.[1], -9, 99), num(p?.[2], -99, 99), p?.[3] ? 1 : 0]) }, id);
-    else if (m.k === 'proj' && e.alive && (m.t0 === 'launcher' || m.t0 === 'nade')) { const p = { k: 'proj', id, pid: String(m.pid).slice(0, 16), t0: m.t0 }; for (const q of ['x', 'y', 'z', 'vx', 'vy', 'vz']) p[q] = num(m[q], -99, 99); this.emit(p, id); }
-    else if (m.k === 'hit') { const t = this.ents.get(m.t); if (t) this.hurt(e, t, num(m.d, 0, 180), String(m.w).slice(0, 8), !!m.h); }
     else if (m.k === 'chat') this.emit({ k: 'chat', id, text: String(m.text ?? '').slice(0, 90) });
+    else if (this.M.free) return; // nothing below exists in Free Roam
+    else if (m.k === 'shot' && e.alive && WEAPONS[m.w] && Array.isArray(m.e)) this.emit({ k: 'shot', id, w: m.w, e: m.e.slice(0, 9).map(p => [num(p?.[0], -300, 300), num(p?.[1], -9, 99), num(p?.[2], -300, 300), p?.[3] ? 1 : 0]) }, id);
+    else if (m.k === 'proj' && e.alive && (m.t0 === 'launcher' || m.t0 === 'nade')) { const p = { k: 'proj', id, pid: String(m.pid).slice(0, 16), t0: m.t0 }; for (const q of ['x', 'y', 'z', 'vx', 'vy', 'vz']) p[q] = num(m[q], -300, 300); this.emit(p, id); }
+    else if (m.k === 'hit') { const t = this.ents.get(m.t); if (t) this.hurt(e, t, num(m.d, 0, 180), String(m.w).slice(0, 8), !!m.h); }
   }
   chat(text) { text = text.trim().slice(0, 90); if (!text) return; this.host ? this.emit({ k: 'chat', id: this.me.id, text }) : this.send({ k: 'chat', text }); }
   requestSpawn(cls) { const e = this.me; if (e.alive || e.wait > 0 || this.over) return; if (this.host) { e.cls = cls; this.spawn(e); } else if (!(this.asked > this.clock)) { this.asked = this.clock + 0.5; this.send({ k: 'spawn', cls }); } }
@@ -105,8 +107,8 @@ export class Game {
   /* ----- damage ----- */
   hit(a, t, d, w, h) { if (this.host) this.hurt(a, t, d, w, h); else this.send({ k: 'hit', t: t.id, d: Math.round(d), w, h: h ? 1 : 0 }); }
   hurt(a, t, d, w, h) { // host
-    if (!t.alive || this.over || t.shield > 0 || d <= 0 || (a !== t && !this.enemies(a, t))) return;
-    if (a.boost > 0 && a !== t) d *= 1.6;
+    if (this.M.free || !t.alive || this.over || t.shield > 0 || d <= 0 || (a !== t && !this.enemies(a, t))) return;
+    if (a.boost > 0 && a !== t) d *= 1.6; if (a.bot && !t.bot) d *= this.level.dmg; if (a.ai && a !== t) a.ai.dealt = this.clock;
     t.hp -= d; t.hurtAt = this.clock; if (t.ai) t.ai.hitBy = a.id;
     if (t.hp > 0) return this.emit({ k: 'hurt', id: t.id, a: a.id, d: Math.round(d), hp: t.hp, h });
     this.emit({ k: 'hurt', id: t.id, a: a.id, d: Math.round(d), hp: 0, h });
@@ -125,7 +127,7 @@ export class Game {
   aimDir(e, sp = 0) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * sp, yaw = e.yaw + Math.cos(a) * r, p = e.pitch + Math.sin(a) * r, c = Math.cos(p); return [-Math.sin(yaw) * c, Math.sin(p), -Math.cos(yaw) * c]; }
   spread(e) { const w = WEAPONS[this.gun(e)], mv = Math.hypot(e.vx, e.vz) / 7; let s = w.spread * (1 + mv * 0.7 + (e.ground ? 0 : 1)) + e.heat * 0.02; if (e.zoom) s *= w.scope ? 0.02 : 0.45; return s; }
   fire(e) {
-    const key = this.gun(e), w = WEAPONS[key], am = e.ammo[e.slot]; if (!e.alive || this.over || e.cool > 0 || e.reload > 0 || !am) return false;
+    const key = this.gun(e), w = WEAPONS[key], am = e.ammo[e.slot]; if (this.M.free || !e.alive || this.over || e.cool > 0 || e.reload > 0 || !am) return false;
     if (am[0] <= 0) { this.startReload(e); if (e.reload <= 0 && e.slot === 0) this.swap(e, 1); return false; }
     am[0]--; e.cool = w.gap; e.shield = 0;
     const ox = e.x, oy = e.y + EYE, oz = e.z, sp = this.spread(e); e.heat = Math.min(1.5, e.heat + (w.auto ? 0.16 : 0.3));
@@ -148,20 +150,32 @@ export class Game {
     const ev = { k: 'proj', id: e.id, pid: e.id + ':' + this.pid++, t0, x: ox + d[0] * k, y: oy + d[1] * k, z: oz + d[2] * k, vx: d[0] * v + e.vx * 0.3, vy: d[1] * v + up, vz: d[2] * v + e.vz * 0.3 };
     this.projs.push({ ...ev, t: 0, mine: true }); if (this.host) this.emit(ev); else { this.on(ev, e); this.send(ev); }
   }
-  nade(e) { if (!e.alive || e.nades <= 0 || e.cool > 0 || this.over) return; e.nades--; e.cool = 0.5; e.shield = 0; this.throwIt(e, 'nade', this.aimDir(e), 17, 3); }
+  nade(e) { if (this.M.free || !e.alive || e.nades <= 0 || e.cool > 0 || this.over) return; e.nades--; e.cool = 0.5; e.shield = 0; this.throwIt(e, 'nade', this.aimDir(e), 17, 3); }
   whack(e) { // melee
-    if (!e.alive || e.cool > 0 || this.over) return; e.cool = 0.55; e.reload = 0; e.shield = 0; if (e.local) this.on({ k: 'whack' }, e);
+    if (this.M.free || !e.alive || e.cool > 0 || this.over) return; e.cool = 0.55; e.reload = 0; e.shield = 0; if (e.local) this.on({ k: 'whack' }, e);
     const [dx, , dz] = this.aimDir(e); for (const t of this.ents.values()) { if (!t.alive || !this.enemies(e, t)) continue; const x = t.x - e.x, z = t.z - e.z, d = Math.hypot(x, z); if (d < 2.2 && Math.abs(t.y - e.y) < 1.4 && (d < 0.6 || (x * dx + z * dz) / d > 0.5) && sees(e.x, e.y + 1, e.z, t.x, t.y + 1, t.z)) { this.hit(e, t, 55, 'whack', false); break; } }
   }
   /* ----- each frame ----- */
-  drive(e, dt, fwd, side, jump) { // turn wishes into speed; shared by you and the bots
-    const sp = 6.6 * CLASSES[e.cls].speed * (inWater(e) ? 0.5 : 1) * (e.zoom ? 0.6 : 1), l = Math.hypot(fwd, side) || 1, s = Math.sin(e.yaw), c = Math.cos(e.yaw);
+  // rope lines: Space at a post to ride, Space again to let go
+  lineAt(e) { if (e.zip) return null; let best = null, bd = 1.9; for (const l of lines) for (const [k, p] of [[0, l.a], [1, l.b]]) { const d = Math.hypot(p.x - e.x, p.z - e.z); if (d < bd && Math.abs(p.y - 2.3 - e.y) < 0.6) { const q = k ? l.a : l.b, f = ((q.x - p.x) * -Math.sin(e.yaw) + (q.z - p.z) * -Math.cos(e.yaw)) / (l.q || 1), s = d - f; if (!best || s < best.s) best = { l, k, s }; } } return best; }
+  ride(e, dt, jump) {
+    const z = e.zip, { l, k } = z, a = k ? l.b : l.a, b = k ? l.a : l.b, land = k ? l.la : l.lb, len = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), v = Math.min(17, 5 + z.t * 22); z.t += dt; z.d += v * dt; const f = Math.min(1, z.d / len);
+    e.x = a.x + (b.x - a.x) * f; e.y = a.y + (b.y - a.y) * f - 1.95; e.z = a.z + (b.z - a.z) * f; e.vx = (b.x - a.x) / len * v; e.vy = 0; e.vz = (b.z - a.z) / len * v; e.ground = false;
+    if (f >= 1) { Object.assign(e, { x: land.x, y: land.y + 0.02, z: land.z, zip: null }); e.vx *= 0.2; e.vz *= 0.2; } else if (jump && !z.held && z.t > 0.35 && free(e.x, e.y, e.z)) { e.zip = null; e.vy = 5; e.vx *= 0.6; e.vz *= 0.6; } if (!jump) z.held = false;
+  }
+  shove(e) { // a train on the line throws you off it
+    if (e.y < 3.2 || e.y > 6.1 || e.zip || Math.abs(e.z - railZ(e.x)) > 2.6) return; const t = trainAt(this.rail); for (const c of t.cars) if (Math.abs(e.x - c.x) < TRAIN.len / 2 + 0.4 && Math.abs(e.z - railZ(e.x) - 0.9 * -t.dir) < 1.2) { const s = Math.sign(e.z - railZ(e.x) - 0.9 * -t.dir) || -t.dir; e.vx = t.dir * 10; e.vz = s * 9; e.vy = 6; e.ground = false; if (e.local && !(this.bumped > this.clock)) { this.bumped = this.clock + 1; this.on({ k: 'bump' }, e); } return; }
+  }
+  drive(e, dt, fwd, side, jump, pace = 1) { // turn wishes into speed; shared by you and the bots
+    if (e.zip) return this.ride(e, dt, jump); if (e.local && jump && !e.up && e.ground) { const l = this.lineAt(e); if (l) { e.zip = { l: l.l, k: l.k, d: 0, t: 0, held: true }; this.on({ k: 'zip' }, e); return; } } e.up = jump;
+    const sp = 6.6 * pace * CLASSES[e.cls].speed * (inWater(e) ? 0.5 : 1) * (e.zoom ? 0.6 : 1), l = Math.hypot(fwd, side) || 1, s = Math.sin(e.yaw), c = Math.cos(e.yaw);
     fwd /= Math.max(1, l); side /= Math.max(1, l); const tx = (-s * fwd + c * side) * sp, tz = (-c * fwd - s * side) * sp, k = 1 - Math.exp(-dt * (e.ground ? 14 : 3.5));
     e.vx += (tx - e.vx) * k; e.vz += (tz - e.vz) * k; if (jump && e.ground) { e.vy = 7.4; e.ground = false; if (e.local) this.on({ k: 'jump' }, e); }
-    moveEgg(e, dt);
+    if (e.local) { const h = onLadder(e, tx, tz); if (h && !jump && (h.push > 1 || h.push < -1 && !e.ground)) { e.vy = h.push > 1 ? 6.4 : -5; e.up = true; if (h.push > 1) { e.vx = -h.l.nx * 3; e.vz = -h.l.nz * 3; e.ground = false; } } }
+    moveEgg(e, dt); this.shove(e);
   }
   tick(dt, input) {
-    this.clock += dt; if (this.over > 0) this.over -= dt; else this.time = Math.max(0, this.time - dt);
+    this.clock += dt; this.rail += dt; if (this.over > 0) this.over -= dt; else if (!this.M.free) this.time = Math.max(0, this.time - dt);
     for (let i = 0; i < this.pick.length; i++) if (this.pick[i] > 0) this.pick[i] -= dt;
     for (const e of this.ents.values()) {
       e.cool -= dt; e.shield -= dt; e.boost -= dt; if (!e.alive) { e.wait -= dt; continue; }
@@ -176,7 +190,7 @@ export class Game {
     this.fly(dt);
     if (this.host) this.rule(dt);
     this.snapT -= dt; if (this.snapT <= 0) { this.snapT = 1 / 18;
-      if (this.host) this.send({ k: 'snap', t: Math.round(this.time * 10) / 10, s: this.score.map(v => Math.round(v * 10) / 10), o: this.obj, e: [...this.ents.values()].map(e => this.pack(e)) });
+      if (this.host) this.send({ k: 'snap', c: Math.round(this.rail * 100) / 100, t: Math.round(this.time * 10) / 10, s: this.score.map(v => Math.round(v * 10) / 10), o: this.obj, e: [...this.ents.values()].map(e => this.pack(e)) });
       else if (this.me?.alive) { const s = this.pack(this.me); this.send({ k: 'st', s: [s[1], s[2], s[3], s[4], s[5], s[8], s[13]] }); } }
   }
   fly(dt) {
@@ -199,7 +213,7 @@ export class Game {
   resetObj() { this.obj = this.mode === 'ticket' ? { ...CENTRE, by: 0, lost: 0 } : this.mode === 'attend' ? { i: Math.floor(rnd(classrooms.length)), t: 45, own: -1 } : null; }
   rule(dt) {
     if (this.over > 0) return; if (this.winner !== undefined) { this.winner = undefined; this.resetObj(); this.emit({ k: 'round' }); }
-    this.balance();
+    if (this.M.free) return; this.balance();
     const all = [...this.ents.values()];
     for (const e of all) {
       if (e.bot && !e.alive && e.wait <= 0) this.spawn(e); if (!e.alive) continue;
@@ -215,7 +229,7 @@ export class Game {
       const r = classrooms[o.i], n = [0, 0]; o.t -= dt;
       for (const e of all) if (e.alive && Math.hypot(e.x - r.x, e.z - r.z) < r.r && e.y < 3) { n[e.team]++; e.pts += dt / 6; }
       o.own = n[0] && n[1] ? 2 : n[0] ? 0 : n[1] ? 1 : -1; if (o.own === 0 || o.own === 1) this.score[o.own] += dt;
-      if (o.t <= 0) { o.i = (o.i + 1 + Math.floor(rnd(classrooms.length - 1))) % classrooms.length; o.t = 45; this.emit({ k: 'say', text: `Class moved to ${classrooms[o.i].n}` }); }
+      if (o.t <= 0) { { const near = classrooms.map((c, i) => i).filter(i => i !== o.i && Math.hypot(classrooms[i].x - r.x, classrooms[i].z - r.z) < 95); o.i = pick(near); } o.t = 45; this.emit({ k: 'say', text: `Class moved to ${classrooms[o.i].n}` }); }
     }
     let win; const g = this.M.goal;
     if (this.M.teams) { if (this.score[0] >= g || this.score[1] >= g || this.time <= 0) win = Math.abs(this.score[0] - this.score[1]) < 0.05 ? -1 : this.score[0] > this.score[1] ? 0 : 1; }

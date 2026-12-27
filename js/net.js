@@ -2,7 +2,7 @@
 // First choice: browsers talk directly to each other (WebRTC), introduced by PeerJS's free public server.
 // If that does not work within a few seconds, the guest goes through a public relay instead (relay.js).
 import { roomKey, pipe, relayUrls } from './relay.js';
-const PRE = 'eggzam-vit-3-', ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const PRE = 'eggzam-vit-4-', ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }] }; // the TURN login is PeerJS's public one
 const opts = () => window.EGG_PEER || { debug: 0, config: ICE }; // tests point this at a local server
 export const MAX = 10;

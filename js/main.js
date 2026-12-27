@@ -1,6 +1,6 @@
 // Menu, input, HUD and the main loop.
 import { WEAPONS, CLASSES, MODES, LEVELS, TEAMS, SHELLS, HATS } from './data.js';
-import { SIZE, zones, classrooms, pickups, trainAt } from './map.js';
+import { SIZE, zones, inZone, classrooms, pickups, trainAt } from './map.js';
 import { Game, cleanName } from './game.js';
 import { View, paintPlan, PLAN } from './view.js';
 import { play, wake, setVol, sound, footsteps, rumble } from './sound.js';
@@ -146,7 +146,7 @@ function hud(dt) {
   if (g.M.teams) { txt('#sA', `${TEAMS[0].name} ${Math.floor(g.score[0])}${u}`); txt('#sB', `${TEAMS[1].name} ${Math.floor(g.score[1])}${u}`); A.style.background = TEAMS[0].css; B.style.background = TEAMS[1].css; } else { txt('#sA', `You ${Math.round(me.pts)}`); const o = all.find(e => e !== me); txt('#sB', o ? `${o.name} ${Math.round(o.pts)}` : 'Nobody else'); A.style.background = B.style.background = ''; }
   txt('#objText', g.mode === 'ticket' ? (g.obj.by === me.id ? 'You have the hall ticket. Stay alive' : g.obj.by ? `${nameOf(g.obj.by)} has the hall ticket` : 'The hall ticket is up for grabs') : g.mode === 'attend' ? `Class: ${classrooms[g.obj.i].n}, ${Math.ceil(g.obj.t)} s left` : '');
   { const l = me.alive && me.y > 3 && g.lineAt(me); txt('#hint', me.zip ? 'Space: let go' : l ? (touch ? 'Jump: ride the rope to the next roof' : 'Space: ride the rope to the next roof') : ''); }
-  const z = zones.find(z => me.x > z.x0 && me.x < z.x1 && me.z > z.z0 && me.z < z.z1); txt('#place', z ? z.n : 'Campus');
+  const z = zones.find(z => inZone(z, me.x, me.z)); txt('#place', z ? z.n : 'Campus');
   $('#dead').hidden = me.alive || g.over > 0 || !!g.M.free; const b = $('#again'); b.disabled = me.wait > 0; txt('#again', me.wait > 0 ? `Back in ${Math.ceil(me.wait)}` : 'Get back in');
   const show = keys.Tab || g.over > 0; $('#board').hidden = !show; if (show) board(all);
   // minimap: turns with you; enemies show only while they are shooting-loud (gold boost) or carrying the ticket

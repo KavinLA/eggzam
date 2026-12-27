@@ -16,24 +16,25 @@ export function paintPlan(labels) {
   g.lineJoin = g.lineCap = 'round'; for (const r of roads) { g.strokeStyle = hex(r.c); g.lineWidth = r.w; g.beginPath(); r.p.forEach(([x, z], i) => i ? g.lineTo(x, z) : g.moveTo(x, z)); g.stroke(); }
   g.fillStyle = '#4aa8c9'; g.beginPath(); LAKE.forEach(([x, z], i) => i ? g.lineTo(x, z) : g.moveTo(x, z)); g.fill(); g.fillRect(2, -80, 5, 9);
   for (const t of trees) { g.fillStyle = '#3f7d35'; g.beginPath(); g.arc(t.x, t.z, 1.3 * t.s, 0, 7); g.fill(); }
+  g.strokeStyle = '#1d2a5a'; g.lineWidth = 0.7; for (const z of zones) if (z.rects) for (const [x, y, w, d] of z.rects) g.strokeRect(x, y, w, d);
   for (const b of [...boxes].filter(b => b.solid && b.y1 - b.y0 > 0.3 && !(b.hidden && b.y1 - b.y0 === 40)).sort((a, b) => a.y1 - b.y1)) { g.fillStyle = hex(b.c); g.fillRect(b.x0, b.z0, b.x1 - b.x0, b.z1 - b.z0); }
-  g.strokeStyle = '#1d2a5a'; g.lineWidth = 0.35; for (const z of zones) if (!/LAKE|GATE|GROUND|COURT|WOODYS|POOL|GREENOS|VOLLEY|BASKET|TENNIS/.test(z.s)) g.strokeRect(z.x0, z.z0, z.x1 - z.x0, z.z1 - z.z0);
-  if (labels) { g.textAlign = 'center'; g.textBaseline = 'middle'; const seen = []; for (const z of [...zones].sort((a, b) => (/COURT|VOLLEY|BASKET|TENNIS|MH 2/.test(a.s) - /COURT|VOLLEY|BASKET|TENNIS|MH 2/.test(b.s)) || (b.x1 - b.x0) * (b.z1 - b.z0) - (a.x1 - a.x0) * (a.z1 - a.z0))) { const t = z.s; g.font = '700 2.4px "Atkinson Hyperlegible",sans-serif'; const w = g.measureText(t).width + 1, x = (z.x0 + z.x1) / 2, y0 = (z.z0 + z.z1) / 2; for (const dy of [0, 3, -3, 5.5, -5.5]) { const y = y0 + dy; if (seen.some(q => Math.abs(q[0] - x) < (q[2] + w) / 2 && Math.abs(q[1] - y) < 2.9)) continue; seen.push([x, y, w]); g.fillStyle = '#fffaf0'; g.fillRect(x - w / 2, y - 1.4, w, 2.8); g.fillStyle = '#1d2a5a'; g.fillText(t, x, y + 0.1); break; } } }
+  if (labels) { g.textAlign = 'center'; g.textBaseline = 'middle'; const seen = []; for (const z of [...zones].sort((a, b) => (/COURT|VOLLEY|BASKET|TENNIS|MH 2/.test(a.s) - /COURT|VOLLEY|BASKET|TENNIS|MH 2/.test(b.s)) || (b.x1 - b.x0) * (b.z1 - b.z0) - (a.x1 - a.x0) * (a.z1 - a.z0))) { const t = z.s; if (!t) continue; g.font = '700 2.4px "Atkinson Hyperlegible",sans-serif'; const w = g.measureText(t).width + 1, x = (z.x0 + z.x1) / 2, y0 = (z.z0 + z.z1) / 2; for (const dy of [0, 3, -3, 5.5, -5.5]) { const y = y0 + dy; if (seen.some(q => Math.abs(q[0] - x) < (q[2] + w) / 2 && Math.abs(q[1] - y) < 2.9)) continue; seen.push([x, y, w]); g.fillStyle = '#fffaf0'; g.fillRect(x - w / 2, y - 1.4, w, 2.8); g.fillStyle = '#1d2a5a'; g.fillText(t, x, y + 0.1); break; } } }
   return c;
 }
 
 export class View {
   constructor(el) {
     this.r = new T.WebGLRenderer({ canvas: el, antialias: true, powerPreference: 'high-performance' }); this.r.shadowMap.enabled = true; this.r.shadowMap.type = T.PCFShadowMap; this.r.autoClear = false;
-    this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(75, 1, 0.08, 700); this.cam.rotation.order = 'YXZ'; this.scene.fog = new T.Fog(0xd6e8ee, 90, 420);
+    this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(75, 1, 0.15, 600); this.cam.rotation.order = 'YXZ'; this.scene.fog = new T.Fog(0xd6e8ee, 90, 420);
     this.vm = new T.Scene(); this.vmCam = new T.PerspectiveCamera(58, 1, 0.01, 10); this.vm.add(new T.HemisphereLight(0xffffff, 0x99886a, 2.6)); const vl = new T.DirectionalLight(0xfff2d0, 2); vl.position.set(-1, 2, 1); this.vm.add(vl);
     this.gunG = new T.Group(); this.gunG.scale.setScalar(0.95); this.vm.add(this.gunG); this.eggs = new Map(); this.projs = new Map(); this.kick = 0; this.bob = 0; this.shake = 0; this.eyeY = null; this.quality = 1; this.slow = 0;
-    this.buildWorld(); this.buildFx(); addEventListener('resize', () => this.size()); this.size();
+    this.buildWorld(); this.buildFx(); addEventListener('resize', () => { this.resized = true; }); this.size();
   }
+  fit() { if (this.resized) { this.resized = false; this.size(); } } // only just before drawing: resizing wipes the picture, so doing it after would show an empty frame
   size() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(Math.min(devicePixelRatio, 2) * this.quality); this.r.setSize(w, h, false); this.cam.aspect = this.vmCam.aspect = w / h; this.cam.updateProjectionMatrix(); this.vmCam.updateProjectionMatrix(); }
   buildWorld() {
     const S = this.scene; S.add(new T.HemisphereLight(0xe6f2ff, 0xd9c4a0, 1.95));
-    const sun = new T.DirectionalLight(0xffe6b8, 2.6); { const mx = (SIZE.x0 + SIZE.x1) / 2, mz = (SIZE.z0 + SIZE.z1) / 2; sun.position.set(mx - 82, 120, mz + 72); sun.target.position.set(mx, 0, mz); S.add(sun.target); } sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -150, right: 150, top: 118, bottom: -118, near: 1, far: 360 }); sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; S.add(sun);
+    const sun = new T.DirectionalLight(0xffe6b8, 2.6); { const mx = (SIZE.x0 + SIZE.x1) / 2, mz = (SIZE.z0 + SIZE.z1) / 2; sun.position.set(mx - 82, 120, mz + 72); sun.target.position.set(mx, 0, mz); S.add(sun.target); } sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -150, right: 150, top: 132, bottom: -132, near: 1, far: 360 }); sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; S.add(sun);
     this.r.shadowMap.autoUpdate = false; this.r.shadowMap.needsUpdate = true;
     this.world = buildScene(S, matchMedia('(pointer:coarse)').matches);
     // pickups
@@ -84,7 +85,7 @@ export class View {
     const key = JSON.stringify(look); if (this.mk !== key) { if (this.mEgg) this.scene.remove(this.mEgg.g); this.mk = key; this.mEgg = eggModel({ ...look, team: 0 }, false); this.scene.add(this.mEgg.g); }
     const a = now * 0.09, c = this.cam, narrow = innerWidth < 860; this.mEgg.g.visible = true; this.mEgg.g.position.set(CENTRE.x, 0, CENTRE.z); this.mEgg.g.rotation.y = a + 0.35 + Math.sin(now * 0.7) * 0.25; { const b = now % 3.4; this.mEgg.eyes.scale.y = b < 0.13 ? 0.12 : 1; } this.mEgg.body.position.y = Math.abs(Math.sin(now * 2.2)) * 0.05;
     c.position.set(CENTRE.x + Math.sin(a + Math.PI) * 4, 1.25, CENTRE.z + Math.cos(a + Math.PI) * 4); c.rotation.set(0, a + Math.PI, 0); c.fov = 50; if (!narrow) c.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.22, -innerHeight * 0.02, innerWidth, innerHeight); else c.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.3, innerWidth, innerHeight); c.updateProjectionMatrix();
-    this.picks.forEach(p => { p.i.rotation.y += dt; p.g.visible = Math.hypot(p.g.position.x - c.position.x, p.g.position.z - c.position.z) < 40; }); this.ticket.visible = this.ring.visible = false; this.effects(dt, now); this.r.clear(); this.r.render(this.scene, c);
+    this.picks.forEach(p => { p.i.rotation.y += dt; p.g.visible = Math.hypot(p.g.position.x - c.position.x, p.g.position.z - c.position.z) < 40; }); this.ticket.visible = this.ring.visible = false; this.effects(dt, now); this.fit(); this.r.clear(); this.r.render(this.scene, c);
   }
   frame(dt, g, watch) {
     if (this.mEgg) this.mEgg.g.visible = false; const me = g.me, c = this.cam, now = g.clock;
@@ -118,8 +119,8 @@ export class View {
     this.gunG.position.set(0.24 * (1 - z) * Math.min(1, innerWidth / innerHeight) + Math.cos(this.bob * 0.5) * 0.012 * mv - wh * 0.2, -0.23 * (1 - z) - SIGHT[key] * 0.95 * z + Math.sin(this.bob) * 0.01 * mv - rl * 0.14 - this.raise * 0.3, -0.52 + k * 1.5 - wh * 0.3); this.gunG.rotation.set(k * 2 - rl * 0.7 - this.raise * 0.6, 0.05 * (1 - z) + wh * 0.9, rl * 0.35);
     this.flash.visible = me.alive && k > 0 && now - (this.fired || -9) < 0.045; this.flash.position.set(this.gunG.position.x, this.gunG.position.y + 0.03, -1.15); this.flash.rotation.z = now * 50;
     this.gunG.visible = me.alive && !g.M.free && !(w.scope && z > 0.6);
-    this.r.clear(); this.r.render(this.scene, c); if (me.alive) { this.r.clearDepth(); this.r.render(this.vm, this.vmCam); }
+    this.fit(); this.r.clear(); this.r.render(this.scene, c); if (me.alive) { this.r.clearDepth(); this.r.render(this.vm, this.vmCam); }
     // drop the resolution if the machine is struggling
-    if (dt > 0.03 && dt < 0.2) this.slow += dt; else this.slow = Math.max(0, this.slow - dt * 0.5); if (this.slow > 3 && this.quality > 0.5) { this.quality = Math.max(0.5, this.quality - 0.2); this.slow = 0; this.size(); this.world.lite(); }
+    if (dt > 0.03 && dt < 0.2) this.slow += dt; else this.slow = Math.max(0, this.slow - dt * 0.5); if (this.slow > 3 && this.quality > 0.5) { this.quality = Math.max(0.5, this.quality - 0.2); this.slow = 0; this.resized = true; this.world.lite(); }
   }
 }

@@ -46,17 +46,19 @@ No bots, no guns, no pickups, no clock and no score. Friends start next to each 
 Bots stand still before they fire and never fire while walking. If nothing lands for 7 seconds they move on. Numbers are in `LEVELS` in `js/data.js`. In the test, one bot 13 m away takes this long to crack someone who does not move (middle of 12 tries): CAT-1 about 23 s (it was 5 s), CAT-2 about 6 s, FAT about 2.5 s. On CAT-1 only one bot fires at a person at a time.
 
 ## The campus
-Positions come from OpenStreetMap (c OpenStreetMap contributors, ODbL), read on 27 December 2026. The whole campus uses one scale: 1 m in the game is 6 m on campus, 260 x 154 m in all. `REAL` in `js/map.js` holds the true centre of 51 places and the test fails if any of them is more than 2.5 m off. The test also fails if anything overlaps anything else, or a road runs through a building.
+Positions come from OpenStreetMap (c OpenStreetMap contributors, ODbL), read on 27 December 2026. The whole campus uses one scale: 1 m in the game is 6 m on campus, 260 x 177 m in all. `js/shapes.js` holds the outline of every building, worked out from its real outline; `test/osm.json` keeps the real outlines to compare with. `REAL` in `js/map.js` holds the true centre of 52 places and the test fails if any of them is more than 2.5 m off. The test also fails if anything overlaps anything else, or a road runs through a building.
 
 What differs from the real place:
-- Buildings are straight-sided rectangles. Silver Jubilee Tower is round on the map; here it is a square block with a round bay. Courtyards are left out.
-- Small buildings are a little larger than scale, so they can be entered.
+- Outlines are drawn in whole-metre steps and turned square to the grid, so slanted or round walls become steps. Courtyards inside buildings are filled in.
+- Blocks narrower than 5 m at this scale are widened to 5 m, so they can be entered. A few blocks are moved about 1 m, so there is a gap between neighbours.
+- Hostels H and J are X-shaped on the map and drawn here with notched sides.
 - The railway is on a raised bank so the four subways (Souvenir, Main, TT, PRP / SJT) are at ground level.
 - Heights follow the floors in OpenStreetMap where given, stopped at 12. Other heights, all colours, fronts and rooms are guesses. Correct them in `js/map.js`.
 - Two men's hostel buildings and one women's hostel building have no name in OpenStreetMap, so their boards only say what they are. There is no block O in OpenStreetMap.
-- The outdoor stadium and the athletics track are north and west of the edge of the game map.
+- The outdoor stadium (stand, running track and pitch) is behind the men's hostels, where the map has it. The second athletics track, west of the campus boundary, is left out. So are M Annexe and the laboratory beside PRP, which have no room between the road and the edge of the game map.
+- Four men's hostel side buildings have no name on the map, so they have no board.
 
-Every block can be entered and has at least two doorways, the front one marked ENTRY and the others EXIT. Large blocks have an upper floor with windows. In the others the ground floor is open and the floors above are closed.
+Every block can be entered and has at least two doorways, the front one marked ENTRY and the others EXIT. Main, GDN, SMV, TT, SJT, PRP, MGB and hostels Q, S and T have an open first floor. In the others the ground floor is open and the floors above are closed.
 
 ## Climbing
 Nothing was moved to make room for these.
@@ -64,6 +66,9 @@ Nothing was moved to make room for these.
 - Every building has a yellow ladder to its roof. Walk into it.
 - Red posts on the roofs hold ropes to neighbouring roofs. Space rides one, either way. Space again lets go. Falling does no damage.
 - Bots do not use ladders or ropes.
+
+## Flicker
+Two surfaces in the same place fight over which is seen, and flicker. The test fails if any two of different colours do. Distant detail switches off 6 m later than it switches on, so it does not blink. The canvas is resized only just before a frame is drawn; doing it afterwards shows an empty frame.
 
 ## Trains
 A train runs every 20 seconds, on alternate tracks. Everyone in a room sees the same train. Standing on that track gets you thrown off it, without damage.
